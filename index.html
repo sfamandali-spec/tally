@@ -150,7 +150,7 @@ const CUR=['USD','EUR','GBP','CAD','AUD','NZD','INR','JPY','SGD','MXN','THB','CH
 const CFG=window.TALLY_CONFIG||{};
 const REMOTE=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
 async function rpc(fn,args){
- const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey},body:JSON.stringify(args)});
+ const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,...(CFG.supabaseAnonKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.supabaseAnonKey}:{})},body:JSON.stringify(args)});
  const t=await r.text();if(!r.ok)throw new Error(t||r.status);return t?JSON.parse(t):null}
 const remote={
  load:async gid=>{const r=await rpc('get_group',{p_gid:gid});return r&&r.group?{group:r.group,exps:r.expenses||{}}:null},
