@@ -422,7 +422,7 @@ function syncSplit(){const r=readSplits(),cur=S.g.cur,byItem=S.split==='items';
 function setSplit(k){S.split=k;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.split===k))}
 function fillForm(id){const e=S.exps[id];$('#x-desc').value=e.desc;$('#x-amt').value=(e.amount/100).toFixed(2);$('#x-date').value=e.date;$('#x-payer').value=e.payer;$('#x-cat').value=e.cat||'general';setSplit('exact');
  document.querySelectorAll('.sp').forEach(r=>{const v=e.splits?.[r.dataset.m];r.querySelector('[type=checkbox]').checked=v!=null;r.querySelector('.v').value=v!=null?(v/100).toFixed(2):''});
- if(S.fm.eid!==id){resetFm();S.fm.eid=id;S.fm.photo=e.rc?'saved':null;S.fm.had=!!e.rc;S.fm.items=(e.items||[]).map(x=>({n:x.n,c:(x.c/100).toFixed(2),w:[...x.w]}))}
+ if(S.fm.eid!==id){resetFm();S.fm.eid=id;S.fm.photo=e.rc?'saved':null;S.fm.had=!!e.rc;S.fm.items=(e.items||[]).map(x=>({n:x.n,c:(x.c/100).toFixed(2),w:[...x.w],q:x.q||1}))}
  if(e.items?.length)setSplit('items')}
 
 // ---------- Split by item, with an optional receipt photo ----------
@@ -447,8 +447,8 @@ function itemsCalc(total){const ms=S.g.members.map(m=>m.id);
  return Object.keys(o).length?{...res,splits:o,total}:{...res,err:'Tap who had each item.'}}
 function renderIts(){const el=$('#its');if(!el)return;const cur=S.g.cur,ms=S.g.members;
  if(!S.fm.items.length)S.fm.items.push(blankItem());
- el.innerHTML=`<div id="itl">${S.fm.items.map((x,i)=>`<div class="it" data-i="${i}"><div class="itr"><input class="in" value="${esc(x.n)}" placeholder="Item ${i+1}" maxlength="40" aria-label="Item ${i+1}"><div class="money"><span>${esc(sym(cur))}</span><input class="ic" inputmode="decimal" value="${esc(x.c)}" placeholder="0.00" aria-label="Item ${i+1} price"></div><button type="button" class="xb" data-itdel="${i}" aria-label="Remove item ${i+1}">×</button></div>
-  <div class="itw">${ms.map(m=>`<button type="button" class="pc ${x.w.includes(m.id)?'on':''}" data-itw="${i}" data-mid="${esc(m.id)}" aria-pressed="${x.w.includes(m.id)}">${esc(m.name)}</button>`).join('')}<button type="button" class="pc all" data-itall="${i}">${x.w.length===ms.length?'Clear':'Everyone'}</button></div></div>`).join('')}</div>
+ el.innerHTML=`<div id="itl">${S.fm.items.map((x,i)=>`<div class="it" data-i="${i}"><div class="itr"><input class="in" value="${esc(x.n)}" placeholder="Item ${i+1}" maxlength="40" aria-label="Item ${i+1}${x.q>1?', '+x.q+' of them':''}"><div class="money"><span>${esc(sym(cur))}</span><input class="ic" inputmode="decimal" value="${esc(x.c)}" placeholder="0.00" aria-label="Item ${i+1} price"></div><button type="button" class="xb" data-itdel="${i}" aria-label="Remove item ${i+1}">×</button></div>
+  <div class="itw">${ms.map(m=>`<button type="button" class="pc ${x.w.includes(m.id)?'on':''}" data-itw="${i}" data-mid="${esc(m.id)}" aria-pressed="${x.w.includes(m.id)}">${esc(m.name)}</button>`).join('')}<button type="button" class="pc all" data-itall="${i}">${x.w.length===ms.length?'Clear':'Everyone'}</button>${x.q>1?`<button type="button" class="pc all" data-itsplit="${i}" title="One line for each of the ${x.q}, so each can go to different people">Split into ${x.q}</button>`:''}</div></div>`).join('')}</div>
   <button type="button" class="link itadd" id="itadd">+ Add item</button>
   <div class="itsum" id="itsum"></div><ul class="itpp" id="itpp"></ul>
   <p class="note" style="margin:6px 0 0">Shared items are split evenly between the people tapped. Tax, tip and fees are shared in proportion to what each person had.</p>`}
@@ -483,26 +483,60 @@ const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('scri
 function ocrWorker(){if(!ocrP)ocrP=(async()=>{if(!window.Tesseract)await loadScript('ocr/tesseract.min.js');const u=p=>new URL(p,location.href).href;
   return Tesseract.createWorker('eng',1,{workerPath:u('ocr/worker.min.js'),corePath:u('ocr/'),langPath:u('ocr/'),logger:m=>ocrLog&&ocrLog(m)})})().catch(e=>{ocrP=null;throw e});
  return ocrP}
-function parseReceipt(t){const items=[],maybe=[];let total=0,sub=0,extra=0;
- for(let line of String(t).split(/\n/)){line=line.replace(/[|_~=]+/g,' ').replace(/\s+/g,' ').trim();
-  // a price whose decimal point wasn't read (9.25 as 925): only used if it makes the items match the subtotal
-  const mb=line.match(/^(\p{L}[^\d]*?)\s+(\d{3,5})$/u);if(mb&&!/total|tax|tip|due|visa|card|cash|change/i.test(mb[1])){maybe.push({n:mb[1].slice(0,40),c:+mb[2],at:items.length});continue}
-  const m=line.match(/^(.*?)[\s:.$*]*(-)?\s?\$?\s?(\d{1,5}(?:,\d{3})*[.,]\s?\d{2})(?:\s*[A-Z]{1,2})?\s*$/);if(!m)continue;
-  const c=Math.round(parseFloat(m[3].replace(/\s/g,'').replace(/,(?=\d{3})/g,'').replace(',','.'))*100)*(m[2]?-1:1);
-  const n=m[1].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'').slice(0,40),l=n.toLowerCase();
+// Turn the text read from a receipt into items, subtotal and total. Handles names and prices on one line,
+// or a name line followed by a "quantity  unit price  line total" line (common in Latin America)
+function parseReceipt(t){const items=[],maybe=[],tz=[];let total=0,sub=0,extra=0,pend=null,totZone=false,wrap=false;
+ const MONEY=/(-)?\$?\s?(\d{1,5}(?:,\d{3})*[.,]\s?\d{2})(?!\d)|\$\s?(\d{3,4})(?![\d.,])/g;
+ const val=m=>m[3]?+m[3]:Math.round(parseFloat(m[2].replace(/\s/g,'').replace(/,(?=\d{3})/g,'').replace(',','.'))*100)*(m[1]?-1:1);
+ const clean=x=>x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'').replace(/\s+/g,' ').replace(/(\s[^\s\d]{1,2})+$/u,'').slice(0,40);
+ const qty=x=>{const m=x.match(/^(\d{1,2})\s*[xX×]?\s+(?=\p{L})/u);return m?{q:+m[1],n:x.slice(m[0].length)}:{q:1,n:x}};
+ const named=x=>/\p{L}{3,}/u.test(x);
+ for(let line of String(t).split(/\n/)){const bullet=/^\s*[-–•*_~]\s*\p{L}/u.test(line);line=line.replace(/[|_~=«»]+/g,' ').replace(/\s+/g,' ').trim();if(!line)continue;
+  // the line above the items ("Qty  Item  Price"): anything read before it was the store's header
+  if(/cantidad|unitario|descripci|\bqty\b/i.test(line)){items.length=0;maybe.length=0;pend=null;continue}
+  if(!totZone&&items.length&&/^\W*(sub\W{0,3}t|total|tota1|propin|tip\b|tax\b|iva\b)/i.test(line)&&!/orden|order/i.test(line))totZone=true;
+  // several rounds of ordering on one bill: "Order #2" headers and per-order subtotals aren't items
+  if(/^\W*(orden|order|ronda|round)\s*#?\s*\d/i.test(line)){pend=null;continue}
+  if(/sub\W{0,3}tot\w*\W*(orden|order)|(orden|order)\s+sub/i.test(line))continue;
+  // "- Organic Sauvignon (Botella)": a detail of the item above
+  if(bullet||/\p{L}{3}.*\(\s*\$?\s?\d+[.,]\d{2}\s*\)\s*$/u.test(line)){const d=clean(line.replace(MONEY,'').replace(/\(\s*\)/g,'')),ms2=[...line.replace(/\(\s*\$?[\d.,\s]+\)/g,'').matchAll(MONEY)];
+   if(pend){pend=(pend+' '+d).slice(0,40);if(!ms2.length)continue;items.push({n:pend,c:val(ms2[ms2.length-1]),q:1});pend=null;continue}
+   const last=items[items.length-1];if(last&&!ms2.length)last.n=(last.n+' '+d).slice(0,40);continue}
+  // a quantity written like a price ("2.00 CAMPARI TONIC"): take it off before looking for prices
+  let lq=0;line=line.replace(/^(\d{1,3})[.,]0{1,3}\s*[xX×]?\s+(?=\p{L})/u,(m,q)=>{lq=+q;return ''});
+  if(totZone)for(const m of line.matchAll(MONEY))tz.push(val(m));
+  const ms=[...line.matchAll(MONEY)];
+  if(!ms.length){
+   // a price whose decimal point wasn't read (9.25 as 925): only used if it makes the items match the subtotal
+   const mb=line.match(/^(\p{L}[^\d]*?)\s+(\d{3,5})$/u);
+   if(mb&&!/total|tax|tip|due|visa|card|cash|change/i.test(mb[1])){maybe.push({n:clean(mb[1]),c:+mb[2],at:items.length});pend=null}
+   else if(named(line)){const n=clean(line),last=items[items.length-1];
+    if(wrap&&last&&!totZone&&!/total|propin|\btip\b|tax|\biva\b|gracias|thank/i.test(n))last.n=(last.n+' '+n).slice(0,40);
+    pend=n}
+   wrap=false;continue}
+  wrap=false;
+  const c=val(ms[ms.length-1]),label=clean(line.slice(0,ms[0].index)),l=label.toLowerCase();
+  if(/propin|propp|\btip\b|gratuity|service charge|servicio/.test(l)){extra+=c;pend=null;continue}
+  if(/\b(tax|vat|iva|gst|hst)\b/.test(l)&&!/incl/.test(l)){extra+=c;pend=null;continue}
+  if(/descuento|discount/.test(l)){extra-=Math.abs(c);pend=null;continue}
+  if(/\bsub\W{0,3}[tl]/.test(l)){if(c&&!/exent|sujet/.test(l))sub=c;pend=null;continue}
+  if(/total|tota1|amount due|balance due|\bdue\b|a pagar/.test(l)){total=Math.max(total,c);pend=null;continue}
+  if(/change|cash|visa|master|amex|discover|card|tender|payment|paid|debit|credit|auth|approv|balance|saving|points|cambio|efectivo|tarjeta/.test(l)){pend=null;continue}
   if(!c)continue;
-  if(/sub\s*-?\s*tot/.test(l)){sub=c;continue}
-  if(/\b(tax|vat|iva|gst|hst)\b/.test(l)&&!/incl/.test(l)){extra+=c;continue}
-  if(/\b(tip|gratuity|propina)\b|service charge/.test(l)){extra+=c;continue}
-  if(/total|amount due|balance due|\bdue\b/.test(l)){total=Math.max(total,c);continue}
-  if(/change|cash|visa|master|amex|discover|card|tender|payment|paid|debit|credit|auth|approv|balance|saving|points|cambio|efectivo/.test(l))continue;
-  if(!/\p{L}{2}/u.test(n))continue;
-  items.push({n,c})}
- if(!total&&sub)total=sub+extra;
- const want=sub||(total?total-extra:0),have=()=>items.reduce((x,i)=>x+i.c,0),put=m=>items.splice(m.at+items.filter(i=>i.late&&i.at<=m.at).length,0,{...m,late:1});
+  if(named(label)){const x=qty(label),tq=x.n.match(/^(.*\p{L}.*?)[\s.]+(\d{1,2})$/u);if(tq&&ms.length>1){x.n=clean(tq[1]);x.q=+tq[2]}const q=lq||x.q,u=ms.length>1?val(ms[ms.length-2]):0;items.push({n:x.n,c,q,alt:q>1&&u?q*u:0});pend=null;wrap=true;continue}
+  if(pend){const q=+(label.replace(/[Il!i\/|]/g,'1').match(/\d+/)||[0])[0],u=ms.length>1?val(ms[ms.length-2]):0;
+   items.push({n:pend,c,q:q>0&&q<100?q:1,alt:q&&u&&q<100?q*u:0});pend=null}}
+ // Labels and amounts out of step (amounts printed a line low): if the items add up to one of the
+ // amounts below them, that's the subtotal, and the largest amount is the total
+ {const S=items.reduce((x,i)=>x+i.c,0),big=tz.length?Math.max(...tz):0;if(S&&tz.includes(S)&&big>S&&(sub!==S||total<S)){sub=S;total=big;extra=big-S}}
+ if(!total&&sub&&extra>0)total=sub+extra;
+ const want=sub||(total?total-extra:0),have=()=>items.reduce((x,i)=>x+i.c,0);
+ // A misread price: if using quantity × unit price for one item makes the items match the subtotal, use it
+ if(want&&have()!==want){const fix=items.find(i=>i.alt&&i.alt!==i.c&&have()-i.c+i.alt===want);if(fix)fix.c=fix.alt}
+ const put=m=>items.splice(m.at+items.filter(i=>i.late&&i.at<=m.at).length,0,{...m,late:1});
  if(want&&maybe.length&&have()!==want){const all=maybe.reduce((x,m)=>x+m.c,0);if(have()+all===want)maybe.forEach(put);else{const m=maybe.find(m=>have()+m.c===want);if(m)put(m)}}
  if(sub&&extra&&total&&total!==sub+extra&&Math.abs(total-(sub+extra))<100)total=sub+extra;
- return{items:items.slice(0,60).map(({n,c})=>({n,c})),total,sub}}
+ return{items:items.slice(0,60).map(({n,c,q})=>({n,c,q:q>1?q:1})),total,sub}}
 // Get a photo ready for reading: crop to the bright paper, enlarge so the text is big enough, grey and stretch the contrast
 async function ocrPrep(src,o={}){const i=new Image();i.src=src;await i.decode();const W=i.naturalWidth,H=i.naturalHeight;
  const a=document.createElement('canvas'),k=Math.min(1,400/Math.max(W,H));a.width=Math.max(1,W*k|0);a.height=Math.max(1,H*k|0);
@@ -525,11 +559,52 @@ async function ocrPrep(src,o={}){const i=new Image();i.src=src;await i.decode();
  for(let p=0;p<n;p++){let v=g[p];if(sh){const y=p/cw2|0,xx=p-y*cw2;if(xx>0&&xx<cw2-1&&y>0&&y<c.height-1)v=v+sh*(4*v-g[p-1]-g[p+1]-g[p-cw2]-g[p+cw2])}
   v=Math.max(0,Math.min(255,v));q[p*4]=q[p*4+1]=q[p*4+2]=v}
  x.putImageData(im,0,0);return c}
-async function readReceipt(w,src,o){const c=await ocrPrep(src,o);let best=null;
- for(const psm of['6','3']){await w.setParameters({tessedit_pageseg_mode:psm});const text=(await w.recognize(c)).data.text,parsed=parseReceipt(text);
-  const ok=parsed.items.length&&parsed.items.reduce((a,x)=>a+x.c,0)===parsed.sub;
-  if(!best||parsed.items.length>best.parsed.items.length||ok)best={text,parsed,psm};if(ok)break}
- return best}
+// Receipts where prices sit in their own column, off the item's line, and long names wrap:
+// take the item lines (each starts with a quantity) from the line reading, and the prices from the
+// word positions, then pair them in order from top to bottom
+function columnParse(text,words,W,lp){
+ const MW=/^[$S]?\d{1,4}[.,:]\d{2}$/,mv=t=>Math.round(parseFloat(t.replace(/^[$S]/,'').replace(/[,:]/,'.'))*100);
+ const KEY=/sub|total|tota1|propin|\btip\b|gratuity|\btax|\biva\b|descuento|discount|amount|\bdue\b/i;
+ const money=words.filter(x=>MW.test(x.t)&&(x.x0+x.x1)/2>W*.5);if(money.length<2)return null;
+ const right=Math.max(...money.map(x=>x.x1)),col=money.filter(x=>x.x1>right-W*.12),colX=Math.min(...col.map(x=>x.x0));
+ const hs=col.map(x=>x.y1-x.y0).sort((a,b)=>a-b),lh=hs[hs.length>>1]||20;
+ const keys=words.filter(x=>KEY.test(x.t)&&x.x1<colX).sort((a,b)=>a.y0-b.y0),bound=keys.length?keys[0].y0-lh*.25:Infinity;
+ const ip=col.filter(x=>(x.y0+x.y1)/2<bound).sort((a,b)=>a.y0-b.y0);
+ // item structure from the lines: a quantity starts an item, lines without one continue its name
+ const lines=String(text).split(/\n/).map(l=>l.replace(/\s+/g,' ').trim());let k=lines.findIndex(l=>/^\d{1,2}\s*[xX×]?\s+\p{L}/u.test(l));if(k<0)return null;
+ const rows=[];for(;k<lines.length&&!KEY.test(lines[k].replace(/\d/g,''));k++)if(/\p{L}{2}/u.test(lines[k]))rows.push(lines[k]);
+ const groups=[];rows.forEach((l,i)=>{const m=l.match(/^(\d{1,2})\s*[xX×]?\s+(?=\p{L}|\d+\p{L})/u);if(m||!groups.length)groups.push({q:m?+m[1]:1,rows:[i]});else groups[groups.length-1].rows.push(i)});
+ if(groups.length<2)return null;
+ // the same rows from the word positions (usually cleaner text); used if the row counts agree
+ const left=words.filter(x=>x.x1<colX-lh*.5&&(x.y0+x.y1)/2<bound&&!MW.test(x.t)).sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1));const wr=[];
+ for(const x of left){const yc=(x.y0+x.y1)/2,r=wr[wr.length-1];if(r&&Math.abs(yc-r.yc)<lh*.5)r.ws.push(x);else wr.push({yc,ws:[x]})}
+ const wrr=wr.map(r=>({yc:r.yc,t:r.ws.sort((a,b)=>a.x0-b.x0).map(x=>x.t).join(' ')})).filter(r=>/\p{L}{2}/u.test(r.t)).slice(-rows.length),wrt=wrr.map(r=>r.t);
+ const useW=wrt.length===rows.length,tidy=t=>t.replace(/^\d{1,2}\s*[xX×]?\s+(?=\p{L})/u,'').replace(/(\s+[$S]?[\d\s.,:'"]+)$/,'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'').replace(/(\s[^\s\d]{1,2})+$/u,'');
+ // which price goes with which item: in order, top to bottom; when the counts differ, line them up by
+ // height on the page (each item can have at most one price, and a missed price is read from its line)
+ let pick=groups.map((g,i)=>ip.length===groups.length?i:-1);
+ if(ip.length!==groups.length){if(!useW||!ip.length)return null;
+  const gy=groups.map(g=>wrr[g.rows[0]].yc),py=ip.map(x=>(x.y0+x.y1)/2),n=ip.length,m=groups.length,GAP=lh*1.2,dp=[],bk=[];
+  for(let i=0;i<=n;i++){dp.push(new Array(m+1).fill(Infinity));bk.push(new Array(m+1).fill(0))}dp[0][0]=0;
+  for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const v=dp[i][j];if(v===Infinity)continue;
+   if(i<n&&j<m){const c=v+Math.abs(py[i]-gy[j]-lh*.3);if(c<dp[i+1][j+1]){dp[i+1][j+1]=c;bk[i+1][j+1]=1}}
+   if(j<m&&v+GAP<dp[i][j+1]){dp[i][j+1]=v+GAP;bk[i][j+1]=2}
+   if(i<n&&v+GAP*3<dp[i+1][j]){dp[i+1][j]=v+GAP*3;bk[i+1][j]=3}}
+  pick=new Array(m).fill(-1);for(let i=n,j=m;i||j;){const b=bk[i][j];if(b===1){pick[j-1]=i-1;i--;j--}else if(b===2)j--;else i--}}
+ const lineMoney=g=>{const ms=[...g.rows.map(r=>rows[r]).join(' ').matchAll(/(\d{1,4})[.,](\d{2})(?!\d)/g)];return ms.length?+(ms[ms.length-1][1]+ms[ms.length-1][2]):0};
+ const items=groups.map((g,i)=>({n:g.rows.map(r=>tidy(useW?wrt[r]:rows[r])).filter(Boolean).join(' ').slice(0,40)||'Item',c:pick[i]>=0?mv(ip[pick[i]].t):lineMoney(g),q:g.q}));
+ // totals: labels and prices below the items, paired in order
+ let sub=0,extra=0,total=0;const tp=col.filter(x=>(x.y0+x.y1)/2>=bound).sort((a,b)=>a.y0-b.y0);
+ keys.slice(0,tp.length).forEach((x,i)=>{const l=x.t.toLowerCase(),c=mv(tp[i].t);if(/propin|tip|gratuity/.test(l))extra+=c;else if(/tax|iva/.test(l))extra+=c;else if(/descuento|discount/.test(l))extra-=c;else if(/sub/.test(l))sub=sub||c;else total=Math.max(total,c)});
+ sub=sub||lp.sub||0;total=total||lp.total||(sub&&extra>0?sub+extra:0);
+ return{items,total,sub}}
+async function readReceipt(w,src,o){const c=await ocrPrep(src,o),sum=p=>p.items.reduce((a,x)=>a+x.c,0),good=p=>p.items.length&&p.sub&&sum(p)===p.sub;
+ await w.setParameters({tessedit_pageseg_mode:'6'});const text=(await w.recognize(c)).data.text,lp=parseReceipt(text);if(good(lp))return{text,parsed:lp};
+ await w.setParameters({tessedit_pageseg_mode:'11'});const r=await w.recognize(c,{},{blocks:true}),words=[];
+ for(const b of r.data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const x of l.words)words.push({t:x.text,...x.bbox});
+ let cp=null;try{cp=columnParse(text,words,c.width,lp)}catch(e){}
+ const off=p=>p.sub?Math.abs(sum(p)-p.sub):Infinity;
+ return cp&&(good(cp)||off(cp)<off(lp)||cp.items.length>lp.items.length)?{text,parsed:cp,col:1}:{text,parsed:lp}}
 window.__tallyTest=async(src,o)=>readReceipt(await ocrWorker(),src,o);window.__tallyPrep=async(src,o)=>(await ocrPrep(src,o)).toDataURL("image/jpeg",.9);
 async function scan(auto){const f=S.fm;if(f.scanning)return;const src=f.photo==='saved'?await loadRc(f.eid):f.photo&&(f.orig||f.photo);if(!src)return;
  if(f.items.some(x=>x.n.trim()||toCents(x.c))){if(auto||!confirm('Replace the items you’ve entered with the ones read from the photo?'))return}
@@ -538,7 +613,7 @@ async function scan(auto){const f=S.fm;if(f.scanning)return;const src=f.photo===
  try{const w=await ocrWorker();if(S.fm!==f)return;f.scanning='Reading the receipt…';renderRcp();
   const r=(await readReceipt(w,src)).parsed;if(S.fm!==f)return;f.scanning=null;
   if(!r.items.length){renderRcp();toast('Couldn’t read items from this photo. Retake it close up, flat and in focus, or add them by hand.');return}
-  f.items=r.items.map(x=>({n:x.n,c:(x.c/100).toFixed(2),w:[]}));
+  f.items=r.items.map(x=>({n:x.n,c:x.c?(x.c/100).toFixed(2):'',w:[],q:x.q>1?x.q:1}));
   if(r.total&&!toCents($('#x-amt').value))$('#x-amt').value=(r.total/100).toFixed(2);
   setSplit('items');renderRcp();renderIts();syncSplit();
   const got=r.items.reduce((a,x)=>a+x.c,0);
@@ -692,7 +767,7 @@ function expenseDialog(id){const e=S.exps[id];if(!e)return;const cur=S.g.cur,pay
    <ul class="plist">${rows.map(([m,v])=>`<li><span>${esc(nameOf(m))}${m===me()?' (you)':''}<br><small style="color:var(--mut);font-size:13px">${m===e.payer?'paid, so their share is already covered':`owes ${esc(nameOf(e.payer))}`}</small></span><b>${fmt(v,cur)}</b></li>`).join('')}
    ${!e.splits?.[e.payer]?`<li><span>${esc(nameOf(e.payer))}<br><small style="color:var(--mut);font-size:13px">paid, not part of the split</small></span><b>${fmt(0,cur)}</b></li>`:''}</ul>
    <p class="note" style="margin-top:10px">${esc(nameOf(e.payer))} is owed ${fmt(e.amount-(e.splits?.[e.payer]||0),cur)} for this.</p>
-   ${e.items?.length?(()=>{const ex=e.amount-e.items.reduce((a,x)=>a+x.c,0);return `<h3>Items</h3><ul class="items">${e.items.map(x=>`<li><span>${esc(x.n)}<small>${x.w.map(w=>esc(nameOf(w))).join(', ')}</small></span><b>${fmt(x.c,cur)}</b></li>`).join('')}${ex>0?`<li><span>Tax, tip & fees<small>shared in proportion to what each person had</small></span><b>${fmt(ex,cur)}</b></li>`:''}</ul>`})():''}
+   ${e.items?.length?(()=>{const ex=e.amount-e.items.reduce((a,x)=>a+x.c,0);return `<h3>Items</h3><ul class="items">${e.items.map(x=>`<li><span>${x.q>1?x.q+' × ':''}${esc(x.n)}<small>${x.w.map(w=>esc(nameOf(w))).join(', ')}</small></span><b>${fmt(x.c,cur)}</b></li>`).join('')}${ex>0?`<li><span>Tax, tip & fees<small>shared in proportion to what each person had</small></span><b>${fmt(ex,cur)}</b></li>`:''}</ul>`})():''}
    ${e.rc?`<h3>Receipt</h3><div class="rcv" id="rcv"><p class="note" style="margin:0">Loading photo…</p></div>`:''}
    <div class="acts" style="margin-top:16px"><button type="button" class="btn" data-act="edit">Edit</button><button type="button" class="btn danger" data-act="del">Delete</button><button type="button" class="btn ghost" data-close>Close</button></div>`,
  async t=>{if(t.dataset.act==='edit'){$('#dlg').close();S.edit=id;S.sheet=true;render();$('#xf').scrollIntoView({behavior:'smooth',block:'center'});$('#x-desc').focus({preventScroll:true})}
@@ -741,6 +816,8 @@ document.addEventListener('click',async ev=>{
  else if(t.dataset.itw!=null){const x=S.fm.items[+t.dataset.itw],m=t.dataset.mid;if(!x)return;x.w=x.w.includes(m)?x.w.filter(v=>v!==m):[...x.w,m];
   t.classList.toggle('on',x.w.includes(m));t.setAttribute('aria-pressed',x.w.includes(m));const all=t.parentNode.querySelector('.all');if(all)all.textContent=x.w.length===S.g.members.length?'Clear':'Everyone';syncSplit()}
  else if(t.dataset.itall!=null){const x=S.fm.items[+t.dataset.itall];if(!x)return;x.w=x.w.length===S.g.members.length?[]:S.g.members.map(m=>m.id);renderIts();syncSplit()}
+ else if(t.dataset.itsplit!=null){const i=+t.dataset.itsplit,x=S.fm.items[i];if(!x||!(x.q>1))return;const tot=toCents(x.c),per=Math.floor(tot/x.q);
+  S.fm.items.splice(i,1,...Array.from({length:x.q},(_,k)=>({n:`${x.n.trim()||'Item'} #${k+1}`.slice(0,40),c:tot?((per+(k<tot-per*x.q?1:0))/100).toFixed(2):'',w:[...x.w],q:1})));renderIts();syncSplit()}
  else if(t.dataset.itdel!=null){S.fm.items.splice(+t.dataset.itdel,1);renderIts();syncSplit()}
  else if(t.id==='itadd'){S.fm.items.push(blankItem());renderIts();syncSplit();document.querySelector('.it:last-child .in')?.focus()}
  else if(t.id==='rcadd'||t.id==='rcswap')$('#rcfile').click();
@@ -778,7 +855,7 @@ document.addEventListener('submit',async ev=>{
  const old=S.edit?S.exps[S.edit]:null;
  const e={desc:$('#x-desc').value.trim()||'Expense',amount:r.total,payer:$('#x-payer').value,splits:r.splits,date:$('#x-date').value||today(),cat:$('#x-cat').value,kind:'expense',created:old?.created||Date.now()};
  const fm=S.fm,id=S.edit||rid();let warn='';
- if(S.split==='items')e.items=fm.items.map(x=>({n:x.n.trim().slice(0,40)||'Item',c:toCents(x.c),w:x.w.filter(w=>e.splits[w]!=null||S.g.members.some(m=>m.id===w))})).filter(x=>x.c);
+ if(S.split==='items')e.items=fm.items.map(x=>({n:x.n.trim().slice(0,40)||'Item',c:toCents(x.c),w:x.w.filter(w=>S.g.members.some(m=>m.id===w)),...(x.q>1?{q:x.q}:{})})).filter(x=>x.c);
  if(JSON.stringify(e).length>7000){$('#hint').className='hint neg';$('#hint').textContent='Too many items to save in one expense. Combine a few, or split it into two expenses.';return}
  if(fm.photo&&fm.photo!=='saved'){const b=ev.target.querySelector('[type=submit]');b.disabled=true;b.textContent='Saving photo…';
   try{await API.saveRc(S.gid,id,fm.photo);S.rc[id]=fm.photo;e.rc=1}catch(err){warn=' The photo didn’t upload, so it wasn’t kept.'}
