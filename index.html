@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Tally</title>
 <meta name="description" content="Split trip and group costs. No sign-up: share a link.">
 <meta name="theme-color" content="#0a5cff">
@@ -120,6 +120,8 @@ input,select{width:100%;font-size:16px;min-height:44px;padding:8px 12px;border:1
 dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}
 dialog::backdrop{background:rgb(10 14 20/.5)}
 .dlg{padding:22px}
+.dlg h2:focus{outline:none}
+@media(max-width:600px){.dlg{padding:18px}.dlg .big{font-size:30px}.dlg h3{margin-top:14px}}
 .mem{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
 .mem.addrow{grid-template-columns:minmax(0,1fr) auto}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);z-index:9}
@@ -155,7 +157,7 @@ dialog::backdrop{background:rgb(10 14 20/.5)}
 .join{display:flex;gap:10px;max-width:560px}
 .join .btn{flex:none}
 .share{display:flex;gap:8px;margin:12px 0}
-.share input{font-size:14px}
+.share input{font-size:16px}
 .off{background:var(--amber);color:#111;text-align:center;font-weight:600;font-size:14px;padding:6px 16px}
 @media(max-width:600px){.row{grid-template-columns:5em minmax(0,1fr) max-content}.legend{margin-left:calc(5em + 12px)}.grid2{grid-template-columns:minmax(0,1fr)}.ex{grid-template-columns:2.6em 10px minmax(0,1fr) auto;gap:8px}.lh input{max-width:none}.figs{gap:20px}}
 @media(prefers-reduced-motion:reduce){.bar{transition:none}}
@@ -397,11 +399,11 @@ function shareDialog(){if(!S.g)return;const url=linkFor(S.gid),f=$('#gform');
   else if(t.id==='s-native'){try{await navigator.share({title:S.g.name+' on Tally',text:`Join “${S.g.name}” on Tally to split costs:`,url})}catch(e){}}
   else if(t.id==='s-x')$('#dlg').close()};
  f.onsubmit=e=>e.preventDefault();f.onkeydown=null;
- $('#dlg').showModal()}
+ $('#dlg').showModal();const h=f.querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true})}
 
 function dlgShow(html,handlers){const f=$('#gform');f.innerHTML=html;f.onkeydown=null;f.onsubmit=e=>e.preventDefault();
  f.onclick=ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.close!=null)return $('#dlg').close();handlers&&handlers(t)};
- if(!$('#dlg').open)$('#dlg').showModal()}
+ if(!$('#dlg').open)$('#dlg').showModal();const h=f.querySelector('h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
 const sign=v=>v>0?`<span class="pos">+${fmt(v,S.g.cur)}</span>`:v<0?`<span class="neg">−${fmt(-v,S.g.cur)}</span>`:'–';
 const shortDate=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 
@@ -438,7 +440,7 @@ function payDialog(tr){const cur=S.g.cur,from=nameOf(tr.from),to=nameOf(tr.to),v
  dlgShow(`<h2>${esc(from)} pays ${esc(to)}</h2><div class="big">${fmt(tr.amt,cur)}</div>
   <div style="margin:16px 0 4px">${vh&&cur==='USD'?`<a class="btn venmo" href="${esc(url)}" target="_blank" rel="noopener">Pay ${fmt(tr.amt,cur)} on Venmo</a><p class="note" style="margin-top:8px">Opens Venmo to pay @${esc(vh)} with the amount filled in. Come back and tap <b>Venmo</b> below once it’s sent.</p>`
    :vh?`<p class="note" style="margin:0">Venmo only works in US dollars, so pay ${esc(to)} another way.</p>`
-   :`<label for="p-venmo">${esc(to)}’s Venmo username, for one-tap paying (optional)</label><div class="share" style="margin-top:0"><input id="p-venmo" placeholder="@username" autocapitalize="off" autocomplete="off"><button type="button" class="btn" data-act="venmo">Save</button></div><p class="hint neg" id="p-verr" style="margin:0"></p>`}</div>
+   :`<label for="p-venmo">${esc(to)}’s Venmo username, for one-tap paying (optional)</label><div class="share" style="margin-top:0"><input id="p-venmo" placeholder="@username" autocapitalize="off" autocomplete="off"><button type="button" class="btn" data-act="venmo">Save</button></div><p class="hint neg" id="p-verr" style="margin:0;min-height:0"></p>`}</div>
   <h3>Already paid? Tap how</h3>
   <div class="f" style="max-width:14em"><label for="p-amt">Amount paid</label><div class="money"><span>${esc(sym(cur))}</span><input id="p-amt" inputmode="decimal" value="${amt}"></div></div>
   <div class="chips">${Object.entries(METHODS).map(([k,n])=>`<button type="button" class="chip" data-m="${k}">${n}</button>`).join('')}</div>
