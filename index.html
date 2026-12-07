@@ -474,7 +474,7 @@ async function shrink(file){const url=URL.createObjectURL(file);
    const d=c.toDataURL('image/jpeg',q);if(d.length<=1100000||k<.15)return d;if(q>.5)q-=.11;else k*=.8}}
  finally{URL.revokeObjectURL(url)}}
 async function addPhoto(file){if(!file)return;const f=S.fm;f.scanning='Preparing photo…';renderRcp();
- try{const d=await shrink(file);if(S.fm!==f)return;f.photo=d;f.scanning=null;f.big=false;
+ try{const d=await shrink(file);if(S.fm!==f)return;f.photo=d;f.orig=URL.createObjectURL(file);f.scanning=null;f.big=false;
   if(S.split!=='items'){setSplit('items');syncSplit()}renderRcp();scan(true)}
  catch(e){if(S.fm===f){f.scanning=null;renderRcp()}toast('Couldn’t open that photo. Try another one.')}}
 // Read items and the total from the photo, on this device (nothing is sent anywhere)
@@ -501,18 +501,48 @@ function parseReceipt(t){const items=[],maybe=[];let total=0,sub=0,extra=0;
  if(!total&&sub)total=sub+extra;
  const want=sub||(total?total-extra:0),have=()=>items.reduce((x,i)=>x+i.c,0),put=m=>items.splice(m.at+items.filter(i=>i.late&&i.at<=m.at).length,0,{...m,late:1});
  if(want&&maybe.length&&have()!==want){const all=maybe.reduce((x,m)=>x+m.c,0);if(have()+all===want)maybe.forEach(put);else{const m=maybe.find(m=>have()+m.c===want);if(m)put(m)}}
- return{items:items.slice(0,60).map(({n,c})=>({n,c})),total}}
-async function scan(auto){const f=S.fm;if(f.scanning)return;const src=f.photo==='saved'?await loadRc(f.eid):f.photo;if(!src)return;
+ if(sub&&extra&&total&&total!==sub+extra&&Math.abs(total-(sub+extra))<100)total=sub+extra;
+ return{items:items.slice(0,60).map(({n,c})=>({n,c})),total,sub}}
+// Get a photo ready for reading: crop to the bright paper, enlarge so the text is big enough, grey and stretch the contrast
+async function ocrPrep(src,o={}){const i=new Image();i.src=src;await i.decode();const W=i.naturalWidth,H=i.naturalHeight;
+ const a=document.createElement('canvas'),k=Math.min(1,400/Math.max(W,H));a.width=Math.max(1,W*k|0);a.height=Math.max(1,H*k|0);
+ const ax=a.getContext('2d',{willReadFrequently:true});ax.drawImage(i,0,0,a.width,a.height);const d=ax.getImageData(0,0,a.width,a.height).data;
+ const L=new Float32Array(a.width*a.height),hist=new Array(256).fill(0);for(let p=0;p<L.length;p++){const v=.3*d[p*4]+.59*d[p*4+1]+.11*d[p*4+2];L[p]=v;hist[v|0]++}
+ let sum=0,sB=0,wB=0,best=0,th=128;for(let t=0;t<256;t++)sum+=t*hist[t];for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=L.length-wB;if(!wF)break;sB+=t*hist[t];const m=(sB/wB-(sum-sB)/wF);const v=wB*wF*m*m;if(v>best){best=v;th=t}}
+ const rowOk=[],colOk=[];for(let y=0;y<a.height;y++){let n=0;for(let x=0;x<a.width;x++)if(L[y*a.width+x]>th)n++;rowOk.push(n>a.width*.15)}
+ for(let x=0;x<a.width;x++){let n=0;for(let y=0;y<a.height;y++)if(L[y*a.width+x]>th)n++;colOk.push(n>a.height*.15)}
+ const span=v=>{const f=v.indexOf(true),l=v.lastIndexOf(true);return f<0?[0,v.length]:[f,l+1]};let[x0,x1]=span(colOk),[y0,y1]=span(rowOk);
+ if((x1-x0)*(y1-y0)<a.width*a.height*.08){x0=0;x1=a.width;y0=0;y1=a.height}
+ const mx=(x1-x0)*.03,my=(y1-y0)*.03;x0=Math.max(0,(x0-mx)/k);x1=Math.min(W,(x1+mx)/k);y0=Math.max(0,(y0-my)/k);y1=Math.min(H,(y1+my)/k);
+ const cw=x1-x0,ch=y1-y0,sc=Math.min(o.up||2.5,Math.max(.4,(o.w||1200)/cw),Math.sqrt(9e6/(cw*ch)));
+ const c=document.createElement('canvas');c.width=Math.round(cw*sc);c.height=Math.round(ch*sc);const x=c.getContext('2d',{willReadFrequently:true});
+ x.imageSmoothingQuality='high';x.drawImage(i,x0,y0,cw,ch,0,0,c.width,c.height);
+ const im=x.getImageData(0,0,c.width,c.height),q=im.data,hs=new Array(256).fill(0),n=c.width*c.height;
+ for(let p=0;p<n;p++){const v=.3*q[p*4]+.59*q[p*4+1]+.11*q[p*4+2];q[p*4]=v;hs[v|0]++}
+ let lo=0,hi=255,acc=0;for(;lo<255&&(acc+=hs[lo])<n*.02;lo++);acc=0;for(;hi>0&&(acc+=hs[hi])<n*.05;hi--);const rg=Math.max(30,hi-lo);
+ const g=new Float32Array(n);for(let p=0;p<n;p++)g[p]=(q[p*4]-lo)*255/rg;
+ const sh=o.sharp??.7,cw2=c.width;
+ for(let p=0;p<n;p++){let v=g[p];if(sh){const y=p/cw2|0,xx=p-y*cw2;if(xx>0&&xx<cw2-1&&y>0&&y<c.height-1)v=v+sh*(4*v-g[p-1]-g[p+1]-g[p-cw2]-g[p+cw2])}
+  v=Math.max(0,Math.min(255,v));q[p*4]=q[p*4+1]=q[p*4+2]=v}
+ x.putImageData(im,0,0);return c}
+async function readReceipt(w,src,o){const c=await ocrPrep(src,o);let best=null;
+ for(const psm of['6','3']){await w.setParameters({tessedit_pageseg_mode:psm});const text=(await w.recognize(c)).data.text,parsed=parseReceipt(text);
+  const ok=parsed.items.length&&parsed.items.reduce((a,x)=>a+x.c,0)===parsed.sub;
+  if(!best||parsed.items.length>best.parsed.items.length||ok)best={text,parsed,psm};if(ok)break}
+ return best}
+window.__tallyTest=async(src,o)=>readReceipt(await ocrWorker(),src,o);window.__tallyPrep=async(src,o)=>(await ocrPrep(src,o)).toDataURL("image/jpeg",.9);
+async function scan(auto){const f=S.fm;if(f.scanning)return;const src=f.photo==='saved'?await loadRc(f.eid):f.photo&&(f.orig||f.photo);if(!src)return;
  if(f.items.some(x=>x.n.trim()||toCents(x.c))){if(auto||!confirm('Replace the items you’ve entered with the ones read from the photo?'))return}
  f.scanning='Getting the receipt reader ready…';renderRcp();
  ocrLog=m=>{if(m.status==='recognizing text'&&S.fm===f){f.scanning=`Reading the receipt… ${Math.round(m.progress*100)}%`;const st=$('#rcp .st');if(st)st.textContent=f.scanning}};
  try{const w=await ocrWorker();if(S.fm!==f)return;f.scanning='Reading the receipt…';renderRcp();
-  const r=parseReceipt((await w.recognize(src)).data.text);if(S.fm!==f)return;f.scanning=null;
-  if(!r.items.length){renderRcp();toast('Couldn’t find items in this photo. Add them by hand, or try a flatter, brighter photo.');return}
+  const r=(await readReceipt(w,src)).parsed;if(S.fm!==f)return;f.scanning=null;
+  if(!r.items.length){renderRcp();toast('Couldn’t read items from this photo. Retake it close up, flat and in focus, or add them by hand.');return}
   f.items=r.items.map(x=>({n:x.n,c:(x.c/100).toFixed(2),w:[]}));
   if(r.total&&!toCents($('#x-amt').value))$('#x-amt').value=(r.total/100).toFixed(2);
   setSplit('items');renderRcp();renderIts();syncSplit();
-  toast(`Found ${r.items.length} item${r.items.length===1?'':'s'}. Check them against the photo, then tap who had each.`)}
+  const got=r.items.reduce((a,x)=>a+x.c,0);
+  toast(r.sub&&got!==r.sub?`Found ${r.items.length} item${r.items.length===1?'':'s'} adding up to ${fmt(got,S.g.cur)}, but the receipt subtotal is ${fmt(r.sub,S.g.cur)}. Check the photo for missed or misread lines.`:`Found ${r.items.length} item${r.items.length===1?'':'s'}. Check them against the photo, then tap who had each.`)}
  catch(e){if(S.fm===f){f.scanning=null;renderRcp()}toast('Couldn’t read the receipt on this device. Add the items by hand.')}
  finally{ocrLog=null}}
 // Delete an expense; undo puts back its photo too
@@ -714,7 +744,7 @@ document.addEventListener('click',async ev=>{
  else if(t.dataset.itdel!=null){S.fm.items.splice(+t.dataset.itdel,1);renderIts();syncSplit()}
  else if(t.id==='itadd'){S.fm.items.push(blankItem());renderIts();syncSplit();document.querySelector('.it:last-child .in')?.focus()}
  else if(t.id==='rcadd'||t.id==='rcswap')$('#rcfile').click();
- else if(t.id==='rcdel'){S.fm.photo=null;S.fm.big=false;renderRcp()}
+ else if(t.id==='rcdel'){S.fm.photo=null;S.fm.orig=null;S.fm.big=false;renderRcp()}
  else if(t.id==='rczoom'||t.id==='rcsmall'){S.fm.big=!S.fm.big;renderRcp();if(S.fm.big)$('.rcbig')?.scrollIntoView({block:'nearest',behavior:'smooth'})}
  else if(t.id==='rcscan')scan(false);
  else if(t.dataset.e){const id=t.dataset.e,e=S.exps[id];if(!e)return;
