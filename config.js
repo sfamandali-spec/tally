@@ -3,6 +3,6 @@
 // Leave them empty to run in demo mode, where groups are saved on one device only.
 // The anon key is designed to be public; the database only allows the functions in schema.sql.
 window.TALLY_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://wdlnnrdxwkggoyapipdw.supabase.co",
+  supabaseAnonKey: "sb_publishable_qQ-Rv8N2_OGHjx1ybTxuqQ_ivFF4F8K"
 };
