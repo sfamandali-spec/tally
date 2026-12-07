@@ -1,13 +1,14 @@
-// Tally: read a receipt photo with Claude.
+// Tally: read a receipt photo with Google's Gemini (free tier).
 // Supabase Edge Function. Paste into Supabase > Edge Functions > Deploy a new
 // function > Via editor, name it read-receipt, and turn off "Verify JWT".
-// Needs one secret: ANTHROPIC_API_KEY (Edge Functions > Secrets).
+// Needs one secret: GEMINI_API_KEY (free from aistudio.google.com).
+// Optional secret GEMINI_MODELS: comma-separated model names to try in order.
 // The app sends { gid, image } where image is a JPEG data URL. It answers
 // { items: [{ n, c, q }], sub, total } with amounts in cents, or { error }.
 
-import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
-
-const MODEL = "claude-opus-5-5";
+const MODELS = (Deno.env.get("GEMINI_MODELS") || "gemini-flash-latest,gemini-flash-lite-latest")
+  .split(",").map((s) => s.trim()).filter(Boolean);
+const BASE = Deno.env.get("GEMINI_BASE_URL") || "https://generativelanguage.googleapis.com";
 const MAX_IMAGE = 1_500_000; // characters of base64
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -25,36 +26,30 @@ Rules:
 - Leave out headers, table or order numbers, subtotals (including a subtotal for each separate order or round), tax, tip, service charge, total, change, and payment lines.
 - A discount or comp on its own line is an item with a negative total.
 - subtotal, tax, tip (any tip, propina or service charge) and total are the amounts printed on the receipt; use 0 for any that are not printed.
-- If the photo is not a receipt or can't be read, return no items and zeros.`;
+- If the photo is not a receipt or can't be read, return no items and zeros.
 
-const money = { type: "number" };
+Answer with JSON only: {"items":[{"name":string,"qty":integer,"total":number}],"subtotal":number,"tax":number,"tip":number,"total":number}`;
+
+const num = { type: "NUMBER" };
 const schema = {
-  type: "object",
+  type: "OBJECT",
   properties: {
     items: {
-      type: "array",
+      type: "ARRAY",
       items: {
-        type: "object",
-        properties: { name: { type: "string" }, qty: { type: "integer" }, total: money },
+        type: "OBJECT",
+        properties: { name: { type: "STRING" }, qty: { type: "INTEGER" }, total: num },
         required: ["name", "qty", "total"],
-        additionalProperties: false,
       },
     },
-    subtotal: money,
-    tax: money,
-    tip: money,
-    total: money,
+    subtotal: num, tax: num, tip: num, total: num,
   },
   required: ["items", "subtotal", "tax", "tip", "total"],
-  additionalProperties: false,
 };
 
 type Read = {
-  items: { name: string; qty: number; total: number }[];
-  subtotal: number;
-  tax: number;
-  tip: number;
-  total: number;
+  items?: { name?: string; qty?: number; total?: number }[];
+  subtotal?: number; tax?: number; tip?: number; total?: number;
 };
 const cents = (x: unknown) => (typeof x === "number" && isFinite(x) ? Math.round(x * 100) : 0);
 
@@ -69,51 +64,72 @@ async function allowed(gid: string): Promise<boolean> {
   return r.ok && (await r.json()) === true;
 }
 
+// One call to Gemini. Returns the parsed receipt, or a status to decide what to try next.
+async function ask(key: string, model: string, mime: string, data: string, withSchema: boolean) {
+  const r = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: PROMPT }] }],
+      generationConfig: { responseMimeType: "application/json", ...(withSchema ? { responseSchema: schema } : {}) },
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    console.error(model, r.status, t.slice(0, 300));
+    return { status: /API_KEY_INVALID|API key not valid/.test(t) ? 401 : r.status };
+  }
+  const d = await r.json();
+  const parts = d?.candidates?.[0]?.content?.parts || [];
+  const text = parts.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("");
+  try {
+    return { read: JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")) as Read };
+  } catch {
+    console.error(model, "unreadable answer", text.slice(0, 300));
+    return { status: 502 };
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method" }, 405);
-  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return reply({ error: "not_set_up" }, 503);
 
   let gid = "", image = "";
   try {
     ({ gid, image } = await req.json());
   } catch { /* handled below */ }
-  const m = typeof image === "string" && image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  const m = typeof image === "string" && image.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (typeof gid !== "string" || gid.length < 16 || gid.length > 64 || !m || m[2].length > MAX_IMAGE)
     return reply({ error: "bad_request" }, 400);
   if (!(await allowed(gid))) return reply({ error: "limit" }, 429);
 
-  const client = new Anthropic({ apiKey: key, maxRetries: 1, timeout: 90_000 });
-  try {
-    const res = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema } },
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: `image/${m[1]}` as "image/jpeg", data: m[2] } },
-          { type: "text", text: PROMPT },
-        ],
-      }],
-    });
-    if (res.stop_reason !== "end_turn") return reply({ error: res.stop_reason }, 502);
-    const text = res.content.find((b) => b.type === "text");
-    if (!text || text.type !== "text") return reply({ error: "empty" }, 502);
-    const r = JSON.parse(text.text) as Read;
-    const items = (r.items || [])
-      .map((x) => ({ n: String(x.name || "").trim().slice(0, 60), c: cents(x.total), q: Math.max(1, Math.min(99, Math.round(x.qty) || 1)) }))
-      .filter((x) => x.n && x.c)
-      .slice(0, 80);
-    return reply({ items, sub: cents(r.subtotal), tax: cents(r.tax), tip: cents(r.tip), total: cents(r.total) });
-  } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 503);
-    if (e instanceof Anthropic.AuthenticationError) return reply({ error: "bad_key" }, 503);
-    if (e instanceof Anthropic.APIError) return reply({ error: "api", status: e.status }, 502);
-    console.error(e);
-    return reply({ error: "failed" }, 502);
+  // Try each model in turn: the next one if a model is missing, busy or out of free quota.
+  let last = 0;
+  for (const model of MODELS) {
+    try {
+      let a = await ask(key, model, m[1], m[2], true);
+      if (a.status === 400) a = await ask(key, model, m[1], m[2], false); // schema not accepted
+      if (a.read) {
+        const r = a.read;
+        const items = (Array.isArray(r.items) ? r.items : [])
+          .map((x) => ({
+            n: String(x?.name || "").trim().slice(0, 60),
+            c: cents(x?.total),
+            q: Math.max(1, Math.min(99, Math.round(Number(x?.qty)) || 1)),
+          }))
+          .filter((x) => x.n && x.c)
+          .slice(0, 80);
+        return reply({ items, sub: cents(r.subtotal), tax: cents(r.tax), tip: cents(r.tip), total: cents(r.total) });
+      }
+      last = a.status;
+      if (a.status === 401 || a.status === 403) return reply({ error: "bad_key" }, 503);
+    } catch (e) {
+      console.error(model, e);
+      last = 504;
+    }
   }
+  return reply({ error: last === 429 ? "busy" : "failed", status: last }, 502);
 });
