@@ -43,6 +43,14 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
 .fg b{display:block;font-size:28px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fg span{color:var(--mut);font-size:14px}
 .pos{color:var(--green)}.neg{color:var(--red)}
+.dn{border-bottom:.5px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.dn .lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.dn h2{margin:0}
+.dn .cnt{color:var(--mut);font-size:14px}
+.dnl{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;padding:0;list-style:none}
+.dnl li{padding:5px 11px;border-radius:999px;background:var(--fill);font-size:14px}
+.dnl li.y{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);font-weight:600}
+.dn .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dn .ok{color:var(--green);font-weight:600;margin:0}
 .main{display:grid;gap:20px}
 @media(min-width:860px){.main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
 .card{background:var(--card);border-radius:14px;padding:16px}
@@ -278,6 +286,13 @@ const nameOf=id=>S.g?.members.find(m=>m.id===id)?.name||'Someone';
 const list=()=>Object.entries(S.exps).map(([id,e])=>({id,...e})).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
 const me=()=>LS.get('tally:me:'+S.gid);
 const toCents=v=>Math.round(parseFloat(String(v).replace(/[^0-9.\-]/g,''))*100)||0;
+// Who has finished adding their expenses (stored on each person as done: time)
+function doneBlock(g,my){const ms=g.members,d=ms.filter(m=>m.done),left=ms.filter(m=>!m.done),meM=ms.find(m=>m.id===my);
+ return `<div class="dn" aria-label="Who’s done adding expenses"><div class="lh"><h2>Done adding expenses?</h2><span class="cnt">${d.length} of ${ms.length} done</span></div>
+  <ul class="dnl">${ms.map(m=>`<li class="${m.done?'y':''}">${m.done?'✓ ':''}${esc(m.name)}${m.id===my?' (you)':''}</li>`).join('')}</ul>
+  ${left.length?'':'<p class="ok">Everyone has added their expenses. Time to settle up.</p>'}
+  <div class="acts">${meM?(meM.done?'<button class="btn ghost sm" id="undone">I have more to add</button>':'<button class="btn sm" id="imdone">I’ve added all mine</button>'):''}
+  ${left.some(m=>m.id!==my)?`<button class="btn ghost sm" id="nudge">Nudge ${left.filter(m=>m.id!==my).length===1?esc(left.find(m=>m.id!==my).name):'the rest'}</button>`:''}</div></div>`}
 const linkFor=gid=>location.origin+location.pathname+'?g='+gid;
 
 function balances(){const b={};S.g.members.forEach(m=>b[m.id]=0);
@@ -347,6 +362,7 @@ function render(){if(!S.g)return;
  </section>
  <div class="main">
   <section class="card" aria-label="Balances">
+   ${doneBlock(g,my)}
    <h2>Balances</h2><p class="note" style="margin:-6px 0 12px">Tap a name to see how their balance adds up.</p>
    <div class="legend"><span>owes</span><span>is owed</span></div>
    <div class="bal">${g.members.map(m=>{const v=b[m.id]||0,w=Math.abs(v)/max*50;return `<div class="row"><span class="nm ${m.id===my?'me':''}"><button class="nmb" data-person="${esc(m.id)}" title="See ${esc(m.name)}’s breakdown">${esc(m.name)}</button></span><div class="track"><div class="bar ${v>=0?'p':'n'}" style="width:${w}%"></div></div><span class="amt ${v>0?'pos':v<0?'neg':''}">${v>0?'+':v<0?'−':''}${fmt(Math.abs(v),cur)}</span></div>`}).join('')}</div>
@@ -878,6 +894,13 @@ document.addEventListener('click',async ev=>{
   expenseDialog(id)}
  else if(t.dataset.person)personDialog(t.dataset.person);
  else if(t.dataset.payinfo)payInfoDialog(t.dataset.payinfo);
+ else if(t.id==='imdone'||t.id==='undone'){const my=me(),on=t.id==='imdone';if(!my)return;t.disabled=true;
+  try{await updateMember(my,{done:on?Date.now():null});render();toast(on?'Marked you as done. Thanks!':'Okay, you’re back to adding expenses.')}catch(e){t.disabled=false;toast('Couldn’t save. Check your connection and try again.')}}
+ else if(t.id==='nudge'){const my=me(),left=S.g.members.filter(m=>!m.done&&m.id!==my).map(m=>m.name);if(!left.length)return;
+  const names=left.length===1?left[0]:left.slice(0,-1).join(', ')+' and '+left[left.length-1];
+  const txt=`Hey ${names}! Please add any “${S.g.name}” expenses you paid for in Tally, then tap “I’ve added all mine” so we can settle up.`,url=linkFor(S.gid);
+  if(navigator.share){try{await navigator.share({text:txt,url})}catch(e){}}
+  else{try{await navigator.clipboard.writeText(txt+'\n'+url);toast('Message copied. Paste it in your group chat.')}catch(e){toast('Couldn’t copy on this device.')}}}
  else if(t.id==='cancel'||t.id==='xclose'){if(S.edit)resetFm();S.edit=null;S.sheet=false;render()}
  else if(t.id==='fab'){S.sheet=true;render();setTimeout(()=>$('#x-desc').focus(),50)}
  else if(t.id==='del'){const id=S.edit,e=S.exps[id];S.edit=null;S.sheet=false;resetFm();S.split='equal';removeExp(id,`Deleted “${e.desc}”.`)}
