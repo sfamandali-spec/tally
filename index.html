@@ -117,6 +117,9 @@ dialog::backdrop{background:rgb(10 14 20/.5)}
 .tbl td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tbl td:first-child{white-space:normal}.tbl td small{display:block;color:var(--mut);font-size:13px}
 .tbl tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
+.who{display:grid;gap:8px;margin:14px 0}
+.who button{min-height:52px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;font-size:17px;cursor:pointer;text-align:left;padding:0 16px}
+.who button:hover{border-color:var(--blue);color:var(--blue)}
 .plist{list-style:none;margin:0;padding:0}.plist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.plist li b{white-space:nowrap}
 .hero{background:#0a5cff;color:#fff;margin:-24px calc(-1*max(4vw,16px)) 28px;padding:28px max(4vw,16px) 36px}
 .hero h1{max-width:16em}.hero p{max-width:34em;margin:10px 0 18px;opacity:.9;font-size:17px}
@@ -216,7 +219,7 @@ async function open(gid){S.gid=gid;S.g=null;S.exps={};S.edit=null;S.q='';S.split
  $('#topact').innerHTML='';$('#app').innerHTML='<p class="done">Opening group…</p>';
  try{const r=await API.load(gid);if(S.gid!==gid)return;
   if(!r){forget(gid);$('#app').innerHTML=`<div class="empty" style="margin-top:32px"><h2 style="color:var(--ink)">This group doesn’t exist</h2><p>It may have been deleted, or the link was cut short. Ask whoever shared it to send it again.</p><a class="btn" href="./" data-home>Back to my groups</a></div>`;return}
-  S.g=r.group;S.exps=r.exps;S.sig=JSON.stringify(r);remember(gid,S.g.name);document.title=S.g.name+' · Tally';render()}
+  S.g=r.group;S.exps=r.exps;S.sig=JSON.stringify(r);remember(gid,S.g.name);document.title=S.g.name+' · Tally';render();if(!S.g.members.some(m=>m.id===me()))whoDialog()}
  catch(e){$('#app').innerHTML=`<div class="empty" style="margin-top:32px"><h2 style="color:var(--ink)">Couldn’t load this group</h2><p>Check your connection and try again.</p><button class="btn" data-retry>Try again</button></div>`}}
 
 // Pick up other people's changes: every 8 s while open, and when the app comes back to the front
@@ -378,6 +381,29 @@ function dlgShow(html,handlers){const f=$('#gform');f.innerHTML=html;f.onkeydown
  if(!$('#dlg').open)$('#dlg').showModal()}
 const sign=v=>v>0?`<span class="pos">+${fmt(v,S.g.cur)}</span>`:v<0?`<span class="neg">−${fmt(-v,S.g.cur)}</span>`:'–';
 const shortDate=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
+
+// First visit to a group on this device: ask who they are
+function whoDialog(){if(!S.g)return;let adding=false,busy=false;
+ let draw=()=>dlgShow(`<h2 tabindex="-1" autofocus style="outline:none">Who are you?</h2>
+  <p style="margin:0;color:var(--mut)">Pick your name in <b>${esc(S.g.name)}</b> so Tally can show what you owe and fill you in as the payer. This phone will remember it.</p>
+  ${adding?`<div class="f" style="margin-top:16px"><label for="w-name">Your name</label><input id="w-name" maxlength="24" autocomplete="given-name"></div>
+   <p class="hint neg" id="w-err"></p>
+   <div class="acts"><button type="button" class="btn" data-act="add">Add me to the group</button><button type="button" class="btn ghost" data-act="back">Back</button></div>`
+  :`<div class="who">${S.g.members.map(m=>`<button type="button" data-iam="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>
+   <div class="acts"><button type="button" class="btn ghost" data-act="new">I’m not on the list</button><button type="button" class="link" data-close>Just looking</button></div>`}`,
+  async t=>{if(t.dataset.iam){LS.set('tally:me:'+S.gid,t.dataset.iam);$('#dlg').close();render();toast(`Hi ${nameOf(t.dataset.iam)}!`)}
+   else if(t.dataset.act==='new'){adding=true;draw();setTimeout(()=>$('#w-name').focus(),30)}
+   else if(t.dataset.act==='back'){adding=false;draw()}
+   else if(t.dataset.act==='add'&&!busy){const name=$('#w-name').value.trim();if(!name){$('#w-err').textContent='Type your name.';return}
+    busy=true;t.disabled=true;
+    try{const gid=S.gid,cur=await API.load(gid);if(!cur)throw 0;const g=cur.group;
+     const same=g.members.find(m=>m.name.toLowerCase()===name.toLowerCase());
+     if(same){$('#w-err').textContent=`${same.name} is already in the group. Go back and tap the name.`;busy=false;t.disabled=false;return}
+     const m={id:rid(8),name};const out={name:g.name,cur:g.cur,members:[...g.members,m]};
+     await API.saveGroup(gid,out);S.g={...S.g,...out};S.exps=cur.exps;LS.set('tally:me:'+gid,m.id);$('#dlg').close();render();toast(`Added you to ${g.name}.`)}
+    catch(e){busy=false;t.disabled=false;$('#w-err').textContent='Couldn’t add you. Check your connection.'}}});
+ const draw0=draw;draw=()=>{draw0();$('#gform').onkeydown=ev=>{if(ev.target.id==='w-name'&&ev.key==='Enter'){ev.preventDefault();$('[data-act=add]').click()}}};
+ draw()}
 
 // One expense: who paid and how it was split
 function expenseDialog(id){const e=S.exps[id];if(!e)return;const cur=S.g.cur,pay=e.kind==='payment',to=Object.keys(e.splits||{})[0];
