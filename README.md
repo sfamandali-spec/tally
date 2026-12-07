@@ -56,16 +56,17 @@ The anon key is designed to be public. The database lets it call only the five f
 
 ### 3. Put it on the web
 
-Any static host works. The easiest, with no command line:
+Any static host works; there's no build step. The simplest free option is **GitHub Pages**, which has
+no limit on updates:
 
-- **Netlify:** make a free account at netlify.com, go to **Sites → Add new site → Deploy manually**,
-  and drag the whole `tally-app` folder onto the page. You get a link like `https://your-name.netlify.app`.
-  You can rename it under **Site configuration**.
+1. Put this folder in a public GitHub repository.
+2. In the repository, open **Settings → Pages**. Under **Build and deployment**, choose
+   **Deploy from a branch**, pick `main` and `/ (root)`, and click **Save**.
+3. After a minute or two the app is at `https://<your-username>.github.io/<repository-name>/`.
+   Every push to `main` updates it.
 
-Other options are **Vercel**, **Cloudflare Pages** and **GitHub Pages**: upload the folder as-is.
-There's no build step.
-
-To update the app later, drag the folder onto the same Netlify site again.
+Netlify, Vercel and Cloudflare Pages also work. Netlify's free plan counts each update against a
+monthly allowance, so frequent updates can pause it until the next month.
 
 ### 4. Optional: read receipts with AI (free, Google Gemini)
 
