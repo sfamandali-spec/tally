@@ -2,7 +2,7 @@
 
 Ali Split is a small web app for splitting costs in a group. Nobody needs an account. You start a group,
 send its link to your friends, and everyone adds what they paid. Ali Split keeps running balances and
-works out the fewest payments that settle everyone up.
+nets everything out so each person makes at most one payment.
 
 - **Every group is private to its link.** Each group gets a random 22-character link. Someone with the
   link can see and edit that group only. They can't see or find any other group.

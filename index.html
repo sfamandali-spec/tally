@@ -298,9 +298,16 @@ const linkFor=gid=>location.origin+location.pathname+'?g='+gid;
 
 function balances(){const b={};S.g.members.forEach(m=>b[m.id]=0);
  for(const e of list()){b[e.payer]=(b[e.payer]||0)+e.amount;for(const[k,v]of Object.entries(e.splits||{}))b[k]=(b[k]||0)-v}return b}
-function settle(b){const cr=[],dr=[];for(const[k,v]of Object.entries(b)){if(v>0)cr.push([k,v]);else if(v<0)dr.push([k,-v])}
- cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let i=0,j=0;
- while(i<dr.length&&j<cr.length){const x=Math.min(dr[i][1],cr[j][1]);if(x>0)out.push({from:dr[i][0],to:cr[j][0],amt:x});dr[i][1]-=x;cr[j][1]-=x;if(!dr[i][1])i++;if(!cr[j][1])j++}return out}
+// Settle up so that everyone makes at most one payment. Each debt goes whole to
+// one person; if that gives them more than they're owed, they pass the extra on.
+function settle(b){const need={},owe=[],out=[];for(const[k,v]of Object.entries(b)){if(v>0)need[k]=v;else if(v<0)owe.push([k,-v])}
+ owe.sort((x,y)=>y[1]-x[1]);
+ while(owe.length){const ex=owe.findIndex(([,a])=>Object.values(need).includes(a)),[k,a]=owe.splice(ex<0?0:ex,1)[0];
+  const cs=Object.entries(need).filter(([,v])=>v>0);if(!cs.length)break;
+  const to=(cs.filter(([,v])=>v>=a).sort((x,y)=>x[1]-y[1])[0]||cs.sort((x,y)=>y[1]-x[1])[0])[0];
+  out.push({from:k,to,amt:a});need[to]-=a;
+  if(need[to]<0){owe.push([to,-need[to]]);need[to]=0;owe.sort((x,y)=>y[1]-x[1])}}
+ return out}
 
 function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?7000:4000)}
 $('#tundo').onclick=()=>{$('#toast').hidden=true;undoFn&&undoFn();undoFn=null};
@@ -335,7 +342,7 @@ const net=()=>$('#off').hidden=navigator.onLine;addEventListener('online',()=>{n
 function home(){document.title='Ali Split';$('#topact').innerHTML='';const rs=recent();
  $('#app').innerHTML=`
  <section class="hero"><h1>Split trip costs without the spreadsheet</h1>
-  <p>Start a group, share its link, and everyone logs what they paid. Ali Split works out who owes whom in the fewest payments. No accounts, no app store.</p>
+  <p>Start a group, share its link, and everyone logs what they paid. Ali Split nets everything out so each person pays just one person. No accounts, no app store.</p>
   <button class="btn" id="newg">Start a new group</button></section>
  ${rs.length?`<h2>Groups on this device</h2><div class="gl">${rs.map(r=>`<a class="gc" href="?g=${esc(r.id)}" data-g="${esc(r.id)}"><span class="ic">${esc((r.name||'?').trim()[0]||'?').toUpperCase()}</span><div><b>${esc(r.name)}</b><span>Opened ${esc(new Date(r.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span></div><button class="x" data-forget="${esc(r.id)}" aria-label="Hide ${esc(r.name)} from this device" title="Hide from this device">×</button></a>`).join('')}</div>`:''}
  <h2>Got a link from a friend?</h2>
@@ -369,7 +376,7 @@ function render(){if(!S.g)return;
    <div class="bal">${g.members.map(m=>{const v=b[m.id]||0,w=Math.abs(v)/max*50;return `<div class="row"><span class="nm ${m.id===my?'me':''}"><button class="nmb" data-person="${esc(m.id)}" title="See ${esc(m.name)}’s breakdown">${esc(m.name)}</button></span><div class="track"><div class="bar ${v>=0?'p':'n'}" style="width:${w}%"></div></div><span class="amt ${v>0?'pos':v<0?'neg':''}">${v>0?'+':v<0?'−':''}${fmt(Math.abs(v),cur)}</span></div>`}).join('')}</div>
    <div class="lh"><h2>Settle up</h2>${tr.length?'<button class="btn ghost sm" id="copy">Copy summary</button>':''}</div>
    ${tr.length?`<ul class="settle">${tr.map((t,i)=>`<li><button class="srow" data-pay="${i}" aria-label="${esc(nameOf(t.from))} pays ${esc(nameOf(t.to))} ${fmt(t.amt,cur)}. Pay or record it"><span class="srin"><span class="sw"><b>${esc(nameOf(t.from))}</b> <span class="arrow">→</span> <b>${esc(nameOf(t.to))}</b></span><span class="amt">${fmt(t.amt,cur)}</span><span class="chev" aria-hidden="true">›</span></span></button></li>`).join('')}</ul>
-   <p class="note" style="margin-top:10px">Tap a payment to pay on Venmo or record how it was paid. ${tr.length} ${tr.length===1?'payment clears':'payments clear'} every debt.</p>`:`<p class="done">${ex.length?'Everyone is settled up.':'Balances appear once you add an expense.'}</p>`}
+   <p class="note" style="margin-top:10px">Tap a payment to pay on Venmo or record how it was paid. ${tr.length} ${tr.length===1?'payment clears':'payments clear'} every debt, and nobody pays more than one person.${tr.some(t=>b[t.from]>0)?' To make that work, someone who’s owed money may get extra and pass it on.':''}</p>`:`<p class="done">${ex.length?'Everyone is settled up.':'Balances appear once you add an expense.'}</p>`}
   </section>
   <section class="card addcard ${S.sheet?'open':''}" id="addcard" aria-label="Add expense">
    <div class="addhead"><h2>${S.edit?'Edit expense':'Add an expense'}</h2><button type="button" class="xclose" id="xclose" aria-label="Close">×</button></div>
@@ -857,7 +864,7 @@ function personDialog(pid){const cur=S.g.cur,ex=list().slice().reverse(),you=pid
   <div class="kv"><div><span>Paid for the group</span><b>${fmt(paid,cur)}</b></div><div><span>${you?'Your':'Their'} share of costs</span><b>${fmt(share,cur)}</b></div>${sent||recv?`<div><span>Settle-up payments</span><b>${sent?'sent '+fmt(sent,cur):''}${sent&&recv?', ':''}${recv?'got '+fmt(recv,cur):''}</b></div>`:''}</div>
   <h3>${you?'To settle up':'Settle up'}</h3>
   ${tr.length?`<ul class="plist">${tr.map(t=>t.from===pid?`<li><span>${you?'You pay':'Pays'} <b>${esc(nameOf(t.to))}</b></span><b class="neg">${fmt(t.amt,cur)}</b></li>`:`<li><span><b>${esc(nameOf(t.from))}</b> pays ${you?'you':esc(nm)}</span><b class="pos">${fmt(t.amt,cur)}</b></li>`).join('')}</ul>`:`<p style="color:var(--mut);margin:0">Nothing to pay or collect.</p>`}
-  ${pairs.length?`<h3>With each person, before simplifying</h3><ul class="plist">${pairs.map(([k,v])=>`<li><span>${v<0?(you?'You owe ':'Owes ')+'<b>'+esc(nameOf(k))+'</b>':'<b>'+esc(nameOf(k))+'</b> owes '+(you?'you':esc(nm))}</span><b class="${v<0?'neg':'pos'}">${fmt(Math.abs(v),cur)}</b></li>`).join('')}</ul><p class="note" style="margin-top:6px">Settle up combines these into the fewest payments, so who you pay can differ from who you owe here. The totals come out the same.</p>`:''}
+  ${pairs.length?`<h3>With each person, before simplifying</h3><ul class="plist">${pairs.map(([k,v])=>`<li><span>${v<0?(you?'You owe ':'Owes ')+'<b>'+esc(nameOf(k))+'</b>':'<b>'+esc(nameOf(k))+'</b> owes '+(you?'you':esc(nm))}</span><b class="${v<0?'neg':'pos'}">${fmt(Math.abs(v),cur)}</b></li>`).join('')}</ul><p class="note" style="margin-top:6px">Settle up nets these out so each person pays just one person, so who you pay can differ from who you owe here. The totals come out the same.</p>`:''}
   <h3>Expense by expense</h3>
   ${rows.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Item</th><th>Paid</th><th>Share</th><th>Effect</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${r.e.kind==='payment'?(r.p?'Paid '+esc(nameOf(Object.keys(r.e.splits)[0])):'Got paid by '+esc(nameOf(r.e.payer))):esc(r.e.desc)}<small>${esc(shortDate(r.e.date))}${r.e.kind!=='payment'&&!r.p?' · '+esc(nameOf(r.e.payer))+' paid':''}</small></td><td>${r.p?fmt(r.p,cur):'–'}</td><td>${r.s&&r.e.kind!=='payment'?fmt(r.s,cur):'–'}</td><td>${sign(r.net)}</td></tr>`).join('')}
