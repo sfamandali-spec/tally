@@ -21,8 +21,8 @@
    COLOUR white, ink black, blue #0a5cff for action, green owed, red owes, amber highlight; night #0e1116
    TYPE Figtree 800 + Figtree
    LAYOUT laptop: balances left, add-expense right, activity full width; phone: title, balances, form, list */
-:root{color-scheme:light dark;--bg:#fff;--ink:#111418;--mut:#5b6472;--line:#e3e6ec;--panel:#f5f7fa;--blue:#0a5cff;--green:#00874c;--red:#d42019;--amber:#ffb400}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--ink:#eef1f5;--mut:#9aa4b2;--line:#252b35;--panel:#161b23;--blue:#5b93ff;--green:#2fcf87;--red:#ff6b62}}
+:root{color-scheme:light dark;--bg:#fff;--ink:#111418;--mut:#5b6472;--line:#e3e6ec;--panel:#f5f7fa;--blue:#0a5cff;--green:#00874c;--red:#d42019;--amber:#ffb400;--raise:#fff;--edge:transparent}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--ink:#eef1f5;--mut:#9aa4b2;--line:#252b35;--panel:#161b23;--blue:#5b93ff;--green:#2fcf87;--red:#ff6b62;--raise:#1d2531;--edge:#3a4658}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -117,8 +117,9 @@ input,select{width:100%;font-size:16px;min-height:44px;padding:8px 12px;border:1
 .rt{text-align:right;font-size:14px;white-space:nowrap}.rt b{display:block;font-size:16px}
 .ex.pay .ds b{font-weight:500;font-style:italic}
 .empty{padding:28px;text-align:center;color:var(--mut);border:1.5px dashed var(--line);border-radius:14px}
-dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}
-dialog::backdrop{background:rgb(10 14 20/.5)}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--raise);color:var(--ink);border:1px solid var(--edge);box-shadow:0 24px 70px rgb(0 0 0/.5)}
+dialog::backdrop{background:rgb(4 7 12/.68)}
+dialog .plist li{border-color:color-mix(in srgb,var(--line) 70%,var(--edge))}
 .dlg{padding:22px}
 .dlg h2:focus{outline:none}
 @media(max-width:600px){.dlg{padding:18px}.dlg .big{font-size:30px}.dlg h3{margin-top:14px}}
@@ -235,7 +236,7 @@ async function saveExp(id,e){const prev=S.exps[id];if(e)S.exps[id]=e;else delete
  finally{S.busy--}}
 
 // ---------- Routing ----------
-function go(gid,push=true){if(push)history.pushState(null,'',gid?'?g='+gid:location.pathname);open(gid)}
+function go(gid,push=true){if(push)history.pushState(null,'',gid?'?g='+gid:location.pathname);return open(gid)}
 addEventListener('popstate',()=>open(new URLSearchParams(location.search).get('g')));
 async function open(gid){S.gid=gid;S.g=null;S.exps={};S.edit=null;S.sheet=false;document.body.classList.remove('sheet');S.q='';S.split='equal';
  if(!gid)return home();
@@ -278,7 +279,7 @@ function render(){if(!S.g)return;
   <div><h1>${esc(g.name)}</h1>
    <div class="sub"><span>${g.members.length} people</span>
     <label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500">I am <select id="me" style="width:auto;min-height:36px;padding:4px 8px">${['<option value="">choose…</option>',...g.members.map(m=>`<option value="${esc(m.id)}" ${m.id===my?'selected':''}>${esc(m.name)}</option>`)].join('')}</select></label>
-    <button class="link" id="editg">Edit group</button></div></div>
+    <button class="link" id="editg">Edit group</button>${my&&g.members.some(m=>m.id===my&&!m.venmo&&!m.zelle&&!m.applecash)?`<button class="link" data-payinfo="${esc(my)}">Add how people pay you</button>`:''}</div></div>
   <div class="figs">
    <div class="fg"><b>${fmt(spent,cur)}</b><span>total spent</span></div>
    ${myBal!=null?`<div class="fg"><b class="${myBal>0?'pos':myBal<0?'neg':''}">${myBal===0?'Settled':fmt(Math.abs(myBal),cur)}</b><span>${myBal>0?'you’re owed':myBal<0?'you owe':'you’re all square'} · <button class="link" data-person="${esc(my)}" style="min-height:0;padding:0;font-size:14px">see breakdown</button></span></div>`:''}
@@ -386,7 +387,7 @@ function groupDialog(isNew){const g=isNew?{name:'',cur:'USD',members:[{id:rid(8)
   if(out.members.length<2){$('#g-err').textContent='Add at least two people.';return}
   saving=true;const id=isNew?rid():S.gid;
   try{await API.saveGroup(id,out)}catch(e){saving=false;$('#g-err').textContent='Couldn’t save. Check your connection.';return}
-  $('#dlg').close();if(isNew){if(out.members[0])LS.set('tally:me:'+id,out.members[0].id);go(id);setTimeout(shareDialog,400)}else{S.g={...S.g,...out};remember(id,out.name);render()}};
+  $('#dlg').close();if(isNew){const mid=out.members[0].id;LS.set('tally:me:'+id,mid);await go(id);if(S.gid===id&&S.g)payInfoDialog(mid,shareDialog)}else{S.g={...S.g,...out};remember(id,out.name);render()}};
  $('#dlg').showModal();setTimeout(()=>(isNew?$('#g-name'):$('#g-add')).focus(),30)}
 
 function shareDialog(){if(!S.g)return;const url=linkFor(S.gid),f=$('#gform');
@@ -399,7 +400,7 @@ function shareDialog(){if(!S.g)return;const url=linkFor(S.gid),f=$('#gform');
   else if(t.id==='s-native'){try{await navigator.share({title:S.g.name+' on Tally',text:`Join “${S.g.name}” on Tally to split costs:`,url})}catch(e){}}
   else if(t.id==='s-x')$('#dlg').close()};
  f.onsubmit=e=>e.preventDefault();f.onkeydown=null;
- $('#dlg').showModal();const h=f.querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true})}
+ if(!$('#dlg').open)$('#dlg').showModal();const h=f.querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true})}
 
 function dlgShow(html,handlers){const f=$('#gform');f.innerHTML=html;f.onkeydown=null;f.onsubmit=e=>e.preventDefault();
  f.onclick=ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.close!=null)return $('#dlg').close();handlers&&handlers(t)};
@@ -416,7 +417,8 @@ function whoDialog(){if(!S.g)return;let adding=false,busy=false;
    <div class="acts"><button type="button" class="btn" data-act="add">Add me to the group</button><button type="button" class="btn ghost" data-act="back">Back</button></div>`
   :`<div class="who">${S.g.members.map(m=>`<button type="button" data-iam="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>
    <div class="acts"><button type="button" class="btn ghost" data-act="new">I’m not on the list</button><button type="button" class="link" data-close>Just looking</button></div>`}`,
-  async t=>{if(t.dataset.iam){LS.set('tally:me:'+S.gid,t.dataset.iam);$('#dlg').close();render();toast(`Hi ${nameOf(t.dataset.iam)}!`)}
+  async t=>{if(t.dataset.iam){const mid=t.dataset.iam,m=S.g.members.find(x=>x.id===mid);LS.set('tally:me:'+S.gid,mid);render();
+    if(m&&!m.venmo&&!m.zelle&&!m.applecash)payInfoDialog(mid,()=>{$('#dlg').close();toast(`Hi ${m.name}!`)});else{$('#dlg').close();toast(`Hi ${nameOf(mid)}!`)}}
    else if(t.dataset.act==='new'){adding=true;draw();setTimeout(()=>$('#w-name').focus(),30)}
    else if(t.dataset.act==='back'){adding=false;draw()}
    else if(t.dataset.act==='add'&&!busy){const name=$('#w-name').value.trim();if(!name){$('#w-err').textContent='Type your name.';return}
@@ -425,7 +427,7 @@ function whoDialog(){if(!S.g)return;let adding=false,busy=false;
      const same=g.members.find(m=>m.name.toLowerCase()===name.toLowerCase());
      if(same){$('#w-err').textContent=`${same.name} is already in the group. Go back and tap the name.`;busy=false;t.disabled=false;return}
      const m={id:rid(8),name};const out={name:g.name,cur:g.cur,members:[...g.members,m]};
-     await API.saveGroup(gid,out);S.g={...S.g,...out};S.exps=cur.exps;LS.set('tally:me:'+gid,m.id);$('#dlg').close();render();toast(`Added you to ${g.name}.`)}
+     await API.saveGroup(gid,out);S.g={...S.g,...out};S.exps=cur.exps;LS.set('tally:me:'+gid,m.id);render();payInfoDialog(m.id,()=>{$('#dlg').close();toast(`Added you to ${g.name}.`)})}
     catch(e){busy=false;t.disabled=false;$('#w-err').textContent='Couldn’t add you. Check your connection.'}}});
  const draw0=draw;draw=()=>{draw0();$('#gform').onkeydown=ev=>{if(ev.target.id==='w-name'&&ev.key==='Enter'){ev.preventDefault();$('[data-act=add]').click()}}};
  draw()}
@@ -435,19 +437,46 @@ const METHODS={venmo:'Venmo',zelle:'Zelle',applecash:'Apple Cash',cash:'Cash',ot
 const cleanVenmo=v=>String(v||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,30);
 async function updateMember(mid,patch){const gid=S.gid,cur=await API.load(gid);if(!cur)throw 0;const g=cur.group;
  const out={name:g.name,cur:g.cur,members:g.members.map(m=>m.id===mid?{...m,...patch}:m)};await API.saveGroup(gid,out);S.g={...S.g,...out};S.exps=cur.exps}
-function payDialog(tr){const cur=S.g.cur,from=nameOf(tr.from),to=nameOf(tr.to),vh=cleanVenmo(S.g.members.find(m=>m.id===tr.to)?.venmo);
+const cleanHandle=v=>String(v||'').trim().replace(/[<>"'`]/g,'').slice(0,60);
+const telHref=v=>'sms:'+String(v).replace(/[^0-9+]/g,'');
+async function copyText(btn,v){try{await navigator.clipboard.writeText(v);btn.textContent='Copied'}catch(e){btn.textContent='Can’t copy'}setTimeout(()=>btn.textContent='Copy',1800)}
+
+// How someone wants to be paid (optional, visible to anyone with this trip's link)
+function payInfoDialog(mid,after){const m=S.g.members.find(x=>x.id===mid);if(!m)return;const mine=mid===me();
+ dlgShow(`<h2>${mine?'How should people pay you?':'How should people pay '+esc(m.name)+'?'}</h2>
+  <p style="margin:0 0 14px;color:var(--mut)">All optional. These show on the settle-up screen when someone owes ${mine?'you':esc(m.name)}. Only people with this trip’s link can see them.</p>
+  <div class="f"><label for="pi-venmo">Venmo username</label><input id="pi-venmo" value="${esc(m.venmo||'')}" placeholder="@username" autocapitalize="off" autocomplete="off"></div>
+  <div class="f"><label for="pi-zelle">Zelle (phone or email)</label><input id="pi-zelle" value="${esc(m.zelle||'')}" placeholder="555-123-4567" autocapitalize="off" autocomplete="off"></div>
+  <div class="f"><label for="pi-apple">Apple Cash (phone)</label><input id="pi-apple" type="tel" value="${esc(m.applecash||'')}" placeholder="555-123-4567" autocomplete="off"></div>
+  <p class="hint neg" id="pi-err" style="margin:0;min-height:0"></p>
+  <div class="acts" style="margin-top:6px"><button type="button" class="btn" data-act="save">Save</button><button type="button" class="btn ghost" data-act="skip">${after?'Skip':'Cancel'}</button></div>`,
+ async t=>{if(t.dataset.act==='skip'){after?after():$('#dlg').close()}
+  else if(t.dataset.act==='save'){t.disabled=true;
+   try{await updateMember(mid,{venmo:cleanVenmo($('#pi-venmo').value),zelle:cleanHandle($('#pi-zelle').value),applecash:cleanHandle($('#pi-apple').value)});render();
+    if(after)after();else{$('#dlg').close();toast('Payment details saved.')}}
+   catch(e){t.disabled=false;$('#pi-err').textContent='Couldn’t save. Check your connection.'}}})}
+
+function payDialog(tr){const cur=S.g.cur,from=nameOf(tr.from),to=nameOf(tr.to),m=S.g.members.find(x=>x.id===tr.to)||{};
+ const vh=cleanVenmo(m.venmo),zl=cleanHandle(m.zelle),ac=cleanHandle(m.applecash);
  const amt=(tr.amt/100).toFixed(2),url=`https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(vh)}&amount=${amt}&note=${encodeURIComponent('Tally: '+S.g.name)}`;
+ const ways=[];
+ if(vh)ways.push(cur==='USD'?`<a class="btn venmo" href="${esc(url)}" target="_blank" rel="noopener">Pay ${fmt(tr.amt,cur)} on Venmo</a>`:`<li><span>Venmo<br><b>@${esc(vh)}</b></span><span class="note" style="margin:0">US dollars only</span></li>`);
+ const rows=[];
+ if(zl)rows.push(`<li><span>Zelle<br><b>${esc(zl)}</b></span><button type="button" class="btn ghost sm" data-copy="${esc(zl)}">Copy</button></li>`);
+ if(ac)rows.push(`<li><span>Apple Cash<br><b>${esc(ac)}</b></span><span class="acts" style="flex:none;gap:6px"><a class="btn ghost sm" href="${esc(telHref(ac))}">Message</a><button type="button" class="btn ghost sm" data-copy="${esc(ac)}">Copy</button></span></li>`);
+ const any=vh||zl||ac;
  dlgShow(`<h2>${esc(from)} pays ${esc(to)}</h2><div class="big">${fmt(tr.amt,cur)}</div>
-  <div style="margin:16px 0 4px">${vh&&cur==='USD'?`<a class="btn venmo" href="${esc(url)}" target="_blank" rel="noopener">Pay ${fmt(tr.amt,cur)} on Venmo</a><p class="note" style="margin-top:8px">Opens Venmo to pay @${esc(vh)} with the amount filled in. Come back and tap <b>Venmo</b> below once it’s sent.</p>`
-   :vh?`<p class="note" style="margin:0">Venmo only works in US dollars, so pay ${esc(to)} another way.</p>`
-   :`<label for="p-venmo">${esc(to)}’s Venmo username, for one-tap paying (optional)</label><div class="share" style="margin-top:0"><input id="p-venmo" placeholder="@username" autocapitalize="off" autocomplete="off"><button type="button" class="btn" data-act="venmo">Save</button></div><p class="hint neg" id="p-verr" style="margin:0;min-height:0"></p>`}</div>
+  <div style="margin:14px 0 4px">${vh&&cur==='USD'?ways[0]:''}
+   ${rows.length||(vh&&cur!=='USD')?`<ul class="plist" style="margin-top:8px">${vh&&cur!=='USD'?ways[0]:''}${rows.join('')}</ul>`:''}
+   ${any?`<p class="note" style="margin-top:8px">${vh&&cur==='USD'?'Venmo opens with the amount filled in. ':''}Come back and tap how you paid below. <button type="button" class="link" data-act="info" style="font-size:13px;min-height:0;padding:0">Edit ${esc(to)}’s details</button></p>`
+    :`<p class="note" style="margin:0">${esc(to)} hasn’t added Venmo, Zelle or Apple Cash yet. <button type="button" class="link" data-act="info" style="font-size:13px;min-height:0;padding:0">Add ${esc(to)}’s details</button></p>`}</div>
   <h3>Already paid? Tap how</h3>
   <div class="f" style="max-width:14em"><label for="p-amt">Amount paid</label><div class="money"><span>${esc(sym(cur))}</span><input id="p-amt" inputmode="decimal" value="${amt}"></div></div>
   <div class="chips">${Object.entries(METHODS).map(([k,n])=>`<button type="button" class="chip" data-m="${k}">${n}</button>`).join('')}</div>
-  <p class="hint neg" id="p-err" style="margin:0"></p>
+  <p class="hint neg" id="p-err" style="margin:0;min-height:0"></p>
   <div class="acts"><button type="button" class="btn ghost" data-close>Not yet</button></div>`,
- async t=>{if(t.dataset.act==='venmo'){const v=cleanVenmo($('#p-venmo').value);if(!v){$('#p-verr').textContent='Type their Venmo username.';return}
-   t.disabled=true;try{await updateMember(tr.to,{venmo:v});payDialog(tr)}catch(e){t.disabled=false;$('#p-verr').textContent='Couldn’t save. Check your connection.'}}
+ async t=>{if(t.dataset.copy!=null)copyText(t,t.dataset.copy);
+  else if(t.dataset.act==='info')payInfoDialog(tr.to,()=>payDialog(tr));
   else if(t.dataset.m){const c=toCents($('#p-amt').value);if(c<=0){$('#p-err').textContent='Enter the amount that was paid.';return}
    const id=rid(),e={desc:'Payment',amount:c,payer:tr.from,splits:{[tr.to]:c},date:today(),cat:'general',kind:'payment',method:t.dataset.m,created:Date.now()};
    $('#dlg').close();if(await saveExp(id,e))toast(`${from} paid ${to} ${fmt(c,cur)} by ${METHODS[t.dataset.m]}.`,()=>saveExp(id,null))}})}
@@ -488,8 +517,8 @@ function personDialog(pid){const cur=S.g.cur,ex=list().slice().reverse(),you=pid
   ${rows.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Item</th><th>Paid</th><th>Share</th><th>Effect</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${r.e.kind==='payment'?(r.p?'Paid '+esc(nameOf(Object.keys(r.e.splits)[0])):'Got paid by '+esc(nameOf(r.e.payer))):esc(r.e.desc)}<small>${esc(shortDate(r.e.date))}${r.e.kind!=='payment'&&!r.p?' · '+esc(nameOf(r.e.payer))+' paid':''}</small></td><td>${r.p?fmt(r.p,cur):'–'}</td><td>${r.s&&r.e.kind!=='payment'?fmt(r.s,cur):'–'}</td><td>${sign(r.net)}</td></tr>`).join('')}
   </tbody><tfoot><tr><td>Balance</td><td></td><td></td><td>${sign(bal)}</td></tr></tfoot></table></div>`:`<p style="color:var(--mut);margin:0">${you?'You’re':'They’re'} not in any expenses yet.</p>`}
-  <div class="acts" style="margin-top:18px">${!you?`<button type="button" class="btn ghost" data-act="iam">This is me</button>`:''}<button type="button" class="btn" data-close>Close</button></div>`,
- t=>{if(t.dataset.act==='iam'){LS.set('tally:me:'+S.gid,pid);$('#dlg').close();render()}})}
+  <div class="acts" style="margin-top:18px">${!you?`<button type="button" class="btn ghost" data-act="iam">This is me</button>`:`<button type="button" class="btn ghost" data-act="payinfo">How people pay me</button>`}<button type="button" class="btn" data-close>Close</button></div>`,
+ t=>{if(t.dataset.act==='iam'){LS.set('tally:me:'+S.gid,pid);$('#dlg').close();render()}else if(t.dataset.act==='payinfo')payInfoDialog(pid)})}
 
 // ---------- Events ----------
 document.addEventListener('click',async ev=>{
@@ -509,6 +538,7 @@ document.addEventListener('click',async ev=>{
  else if(t.dataset.e){const id=t.dataset.e,e=S.exps[id];if(!e)return;
   expenseDialog(id)}
  else if(t.dataset.person)personDialog(t.dataset.person);
+ else if(t.dataset.payinfo)payInfoDialog(t.dataset.payinfo);
  else if(t.id==='cancel'||t.id==='xclose'){S.edit=null;S.sheet=false;render()}
  else if(t.id==='fab'){S.sheet=true;render();setTimeout(()=>$('#x-desc').focus(),50)}
  else if(t.id==='del'){const id=S.edit,e=S.exps[id];S.edit=null;S.sheet=false;if(await saveExp(id,null))toast(`Deleted “${e.desc}”.`,()=>saveExp(id,e))}
