@@ -1,0 +1,81 @@
+# Tally: split trip costs, no sign-up
+
+Tally is a small web app for splitting costs in a group. Nobody needs an account. You start a group,
+send its link to your friends, and everyone adds what they paid. Tally keeps running balances and
+works out the fewest payments that settle everyone up.
+
+- **Every group is private to its link.** Each group gets a random 22-character link. Someone with the
+  link can see and edit that group only. They can't see or find any other group.
+- **New trip, fresh start.** Make a new group for each trip. People from the second trip never see the first.
+- **Works on any phone.** Open it in Safari or Chrome. To get an app icon, use *Add to Home Screen*.
+- **Splits:** equally, exact amounts, percentages or shares. Records settle-up payments, has undo, and
+  copies a settle-up summary you can paste into the group chat.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The whole app |
+| `config.js` | Where your database address goes (step 2) |
+| `schema.sql` | Database setup, pasted once into Supabase (step 1) |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png` | Let phones install it like an app and open it offline |
+
+If `config.js` is left empty, the app runs in **demo mode**: it works, but groups are saved on that
+one device only. That's handy for trying it out.
+
+## Setup (about 10 minutes, free)
+
+### 1. Create the database (Supabase)
+
+1. Make a free account at **supabase.com** and click **New project**. Pick any name, set a database
+   password and choose the region closest to you.
+2. When the project is ready, open **SQL Editor → New query**, paste in all of `schema.sql`, and
+   click **Run**. You should see "Success. No rows returned".
+
+### 2. Connect the app to it
+
+1. In Supabase, open **Project Settings → API** (in some versions it's under **Data API**/**API Keys**).
+2. Copy the **Project URL** and the **anon public** key into `config.js`:
+
+```js
+window.TALLY_CONFIG = {
+  supabaseUrl: "https://abcdefgh.supabase.co",
+  supabaseAnonKey: "eyJhbGciOi..."
+};
+```
+
+The anon key is designed to be public. The database lets it call only the five functions in
+`schema.sql`, and each one needs a group's link id. Never put the **service_role** key here.
+
+### 3. Put it on the web
+
+Any static host works. The easiest, with no command line:
+
+- **Netlify:** make a free account at netlify.com, go to **Sites → Add new site → Deploy manually**,
+  and drag the whole `tally-app` folder onto the page. You get a link like `https://your-name.netlify.app`.
+  You can rename it under **Site configuration**.
+
+Other options are **Vercel**, **Cloudflare Pages** and **GitHub Pages**: upload the folder as-is.
+There's no build step.
+
+To update the app later, drag the folder onto the same Netlify site again.
+
+## Using it on a trip
+
+1. Open your site, tap **Start a new group**, enter your name and your friends' names.
+2. Tap **Share link** and send it to the group chat.
+3. Each person opens it, picks **I am …**, and logs what they pay as they go.
+4. At the end, use **Settle up**. When someone pays, tap **Mark as paid**.
+5. Next trip: **Start a new group** again. Everyone gets a new link that has nothing to do with the old trip.
+
+On the home screen, **Groups on this device** lists only groups opened on that phone. Tap × to hide one.
+**Edit group → Delete group** deletes it for everyone.
+
+## Things to know
+
+- **Anyone with a link can edit that group**, so only share it with the group. That's the trade-off
+  for not having accounts.
+- **Supabase free projects pause after about a week of no use.** Your data is kept. Open the project at
+  supabase.com and click **Restore**. While you're using it on a trip, this won't happen.
+- Changes from other people show up within about 8 seconds, and right away when you switch back to the app.
+- The app opens offline, but adding expenses needs a connection. It will tell you if something wasn't saved.

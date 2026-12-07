@@ -1,0 +1,96 @@
+-- Tally database for Supabase.
+-- Paste this whole file into Supabase > SQL Editor > New query, then click Run.
+--
+-- How access works: there are no accounts. Every group has a long random id
+-- (22 characters) that lives in its link. The tables themselves are locked;
+-- the app can only call the functions below, and every one of them needs the
+-- group's id. So a group can be read or changed only by someone who has its link.
+
+create table if not exists public.groups (
+  id         text primary key check (char_length(id) between 16 and 64),
+  name       text not null check (char_length(name) between 1 and 60),
+  cur        text not null default 'USD' check (char_length(cur) = 3),
+  members    jsonb not null default '[]'::jsonb
+             check (jsonb_typeof(members) = 'array' and jsonb_array_length(members) <= 50),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.expenses (
+  id         text primary key check (char_length(id) between 16 and 64),
+  gid        text not null references public.groups(id) on delete cascade,
+  data       jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 8192),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists expenses_gid_idx on public.expenses(gid);
+
+-- Lock the tables: no direct reads or writes from the app's public key.
+alter table public.groups   enable row level security;
+alter table public.expenses enable row level security;
+revoke all on public.groups, public.expenses from anon, authenticated;
+
+-- Read one group and all its expenses.
+create or replace function public.get_group(p_gid text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'group', jsonb_build_object(
+      'name', g.name, 'cur', g.cur, 'members', g.members,
+      'created', (extract(epoch from g.created_at) * 1000)::bigint),
+    'expenses', coalesce(
+      (select jsonb_object_agg(e.id, e.data) from public.expenses e where e.gid = g.id),
+      '{}'::jsonb))
+  from public.groups g
+  where g.id = p_gid;
+$$;
+
+-- Create a group, or update its name, currency and people.
+create or replace function public.save_group(p_gid text, p_name text, p_cur text, p_members jsonb)
+returns void language sql security definer set search_path = public as $$
+  insert into public.groups (id, name, cur, members)
+  values (p_gid, p_name, p_cur, p_members)
+  on conflict (id) do update
+    set name = excluded.name, cur = excluded.cur, members = excluded.members, updated_at = now();
+$$;
+
+-- Delete a group and (through the foreign key) all its expenses.
+create or replace function public.delete_group(p_gid text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.groups where id = p_gid;
+$$;
+
+-- Add or edit an expense or payment in a group.
+create or replace function public.save_expense(p_gid text, p_eid text, p_data jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.groups where id = p_gid) then
+    raise exception 'group not found';
+  end if;
+  if not exists (select 1 from public.expenses where id = p_eid)
+     and (select count(*) from public.expenses where gid = p_gid) >= 5000 then
+    raise exception 'group is full';
+  end if;
+  insert into public.expenses (id, gid, data)
+  values (p_eid, p_gid, p_data)
+  on conflict (id) do update
+    set data = excluded.data, updated_at = now()
+    where public.expenses.gid = p_gid;   -- an expense id can never be moved to another group
+end;
+$$;
+
+-- Remove an expense or payment from a group.
+create or replace function public.delete_expense(p_gid text, p_eid text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.expenses where id = p_eid and gid = p_gid;
+$$;
+
+revoke all on function public.get_group(text)                       from public;
+revoke all on function public.save_group(text, text, text, jsonb)   from public;
+revoke all on function public.delete_group(text)                    from public;
+revoke all on function public.save_expense(text, text, jsonb)       from public;
+revoke all on function public.delete_expense(text, text)            from public;
+grant execute on function public.get_group(text)                     to anon, authenticated;
+grant execute on function public.save_group(text, text, text, jsonb) to anon, authenticated;
+grant execute on function public.delete_group(text)                  to anon, authenticated;
+grant execute on function public.save_expense(text, text, jsonb)     to anon, authenticated;
+grant execute on function public.delete_expense(text, text)          to anon, authenticated;
