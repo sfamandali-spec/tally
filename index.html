@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Tally</title>
+<title>Ali Split</title>
 <meta name="description" content="Split trip and group costs. No sign-up: share a link.">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f1fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0b10" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Tally">
+<meta name="apple-mobile-web-app-title" content="Ali Split">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 /* VOICE native iPhone app: calm, familiar, nothing to learn
@@ -20,8 +20,8 @@
    COLOUR systemGroupedBackground grey, white cells, systemBlue, systemGreen/systemRed for money; true black at night
    TYPE the system font (SF Pro on Apple devices), large bold titles
    LAYOUT laptop: balances left, add-expense right, activity below; phone: one column, sheets slide up, pinned add button */
-:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--ink:#000;--mut:#6c6c70;--line:#d1d1d6;--fill:rgb(118 118 128/.12);--field:rgb(118 118 128/.12);--seg:#fff;--blue:#007aff;--green:#248a3d;--red:#d70015;--barg:#34c759;--barr:#ff3b30;--amber:#ff9500;--hud:rgb(28 28 30/.94)}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#fff;--mut:#98989f;--line:#38383a;--fill:rgb(118 118 128/.24);--field:rgb(118 118 128/.24);--seg:#636366;--blue:#0a84ff;--green:#30d158;--red:#ff453a;--barg:#30d158;--barr:#ff453a;--amber:#ff9f0a;--hud:rgb(58 58 60/.96)}}
+:root{color-scheme:light dark;--bg:#f5f1fa;--card:#fff;--ink:#000;--mut:#6c6c70;--line:#ddd3ea;--fill:rgb(150 120 200/.13);--field:rgb(150 120 200/.11);--seg:#fff;--blue:#355e3b;--solid:#355e3b;--purple:#c3a6e8;--green:#248a3d;--red:#d70015;--barg:#34c759;--barr:#ff3b30;--amber:#ff9500;--hud:rgb(28 28 30/.94)}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0b10;--card:#1e1a24;--ink:#fff;--mut:#98989f;--line:#3a3344;--fill:rgb(170 140 220/.2);--field:rgb(170 140 220/.18);--seg:#5b5266;--blue:#9ad1a4;--solid:#4f8a57;--purple:#b89ae0;--green:#30d158;--red:#ff453a;--barg:#30d158;--barr:#ff453a;--amber:#ff9f0a;--hud:rgb(58 58 60/.96)}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
@@ -29,7 +29,8 @@ button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
 a{color:var(--blue)}
 .top{background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line);padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) 8px max(4vw,16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5}
 .brand{font-weight:600;font-size:17px;display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;min-height:36px}
-.brand svg{width:24px;height:24px;color:var(--blue)}
+.brand svg{width:24px;height:24px}
+@media(prefers-color-scheme:dark){.brand svg circle:first-child,.brand svg path{fill:#4f8a57;stroke:#4f8a57}}
 .sp1{flex:1}
 .tb{border:0;background:var(--fill);color:var(--blue);border-radius:999px;padding:6px 14px;min-height:34px;cursor:pointer;font-weight:600;font-size:15px;white-space:nowrap}
 .wrap{max-width:1100px;margin:0 auto;padding:14px max(4vw,16px,env(safe-area-inset-left,0px)) calc(48px + env(safe-area-inset-bottom,0px))}
@@ -89,10 +90,10 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
 .pref input{width:24px;height:24px;min-height:0;padding:0;margin:0;accent-color:var(--blue);-webkit-appearance:auto;appearance:auto}
 .best{background:color-mix(in srgb,var(--blue) 9%,var(--card));border-radius:14px;padding:14px}
 .bl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin-bottom:6px}
-.tag{background:var(--blue);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+.tag{background:var(--solid);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
 .bv{font-size:22px;font-weight:600;margin:0 0 10px;overflow-wrap:anywhere}
 .btn.wide{width:100%;min-height:50px}
-.chip.on{background:var(--blue);color:#fff}
+.chip.on{background:var(--solid);color:#fff}
 .rcp{margin:0 0 14px}
 .rcadd{width:100%;gap:8px}.rcadd svg{width:20px;height:20px}
 .rcbox{display:flex;gap:12px;align-items:center;background:var(--field);border-radius:12px;padding:8px}
@@ -109,7 +110,7 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
 .xb{width:32px;height:32px;border:0;border-radius:50%;background:var(--fill);color:var(--mut);font-size:18px;line-height:1;cursor:pointer;padding:0}
 .itw{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pc{min-height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--fill);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
-.pc.on{background:var(--blue);color:#fff}
+.pc.on{background:var(--solid);color:#fff}
 .pc.all{background:none;color:var(--blue);font-weight:600;padding:0 6px}
 .it.need .itw::after{content:"Who had this?";font-size:13px;color:var(--red);align-self:center;margin-left:4px}
 .itadd{margin:4px 0}
@@ -117,8 +118,8 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
 .itpp{list-style:none;margin:0;padding:0}.itpp li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-variant-numeric:tabular-nums}.itpp li b{font-weight:600}
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:.5px solid var(--line)}.items li:last-child{border-bottom:0}.items small{display:block;color:var(--mut);font-size:13px}.items b{white-space:nowrap;font-weight:500;font-variant-numeric:tabular-nums}
 .rcv img{width:100%;border-radius:12px;display:block;background:var(--fill)}
-.btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:17px;cursor:pointer;background:var(--blue);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.btn.ghost{background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue)}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:17px;cursor:pointer;background:var(--solid);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.ghost{background:color-mix(in srgb,var(--purple) 32%,transparent);color:var(--blue)}
 .btn.sm{min-height:32px;padding:0 14px;font-size:15px;border-radius:999px}
 .btn.danger{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 .btn.venmo{background:#008cff;color:#fff;width:100%;min-height:50px}
@@ -201,7 +202,7 @@ dialog .dlg::before{content:"";position:absolute;top:7px;left:50%;width:36px;hei
 .gl{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));margin-bottom:28px}
 .gc{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 8px 12px 14px;text-decoration:none;color:var(--ink)}
 .gc:active{opacity:.7}
-.gc .ic{flex:none;width:40px;height:40px;border-radius:10px;background:var(--blue);display:grid;place-items:center;font-weight:600;color:#fff;font-size:18px}
+.gc .ic{flex:none;width:40px;height:40px;border-radius:10px;background:var(--solid);display:grid;place-items:center;font-weight:600;color:#fff;font-size:18px}
 .gc div{flex:1}.gc b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.gc span{color:var(--mut);font-size:14px}
 .gc .x{flex:none;background:none;border:0;color:var(--mut);font-size:22px;width:40px;height:40px;border-radius:50%;cursor:pointer}
 .join{display:flex;gap:10px;max-width:560px}
@@ -231,7 +232,7 @@ body.sheet{overflow:hidden}
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="./" id="home"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="5" cy="13" r="4" fill="currentColor"/><circle cx="21" cy="13" r="4" fill="#ff9500"/><path d="M9 13h8" stroke="currentColor" stroke-width="3"/></svg>Tally</a>
+  <a class="brand" href="./" id="home"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="5" cy="13" r="4" fill="#355e3b"/><circle cx="21" cy="13" r="4" fill="#c3a6e8"/><path d="M9 13h8" stroke="#355e3b" stroke-width="3"/></svg>Ali Split</a>
   <span class="sp1"></span>
   <span id="topact"></span>
 </header>
@@ -318,7 +319,7 @@ async function open(gid){S.gid=gid;S.g=null;S.exps={};S.edit=null;S.sheet=false;
  $('#topact').innerHTML='';$('#app').innerHTML='<p class="done">Opening group…</p>';
  try{const r=await API.load(gid);if(S.gid!==gid)return;
   if(!r){forget(gid);$('#app').innerHTML=`<div class="empty" style="margin-top:32px"><h2 style="color:var(--ink)">This group doesn’t exist</h2><p>It may have been deleted, or the link was cut short. Ask whoever shared it to send it again.</p><a class="btn" href="./" data-home>Back to my groups</a></div>`;return}
-  S.g=r.group;S.exps=r.exps;S.sig=JSON.stringify(r);remember(gid,S.g.name);document.title=S.g.name+' · Tally';render();if(!S.g.members.some(m=>m.id===me()))whoDialog()}
+  S.g=r.group;S.exps=r.exps;S.sig=JSON.stringify(r);remember(gid,S.g.name);document.title=S.g.name+' · Ali Split';render();if(!S.g.members.some(m=>m.id===me()))whoDialog()}
  catch(e){$('#app').innerHTML=`<div class="empty" style="margin-top:32px"><h2 style="color:var(--ink)">Couldn’t load this group</h2><p>Check your connection and try again.</p><button class="btn" data-retry>Try again</button></div>`}}
 
 // Pick up other people's changes: every 8 s while open, and when the app comes back to the front
@@ -331,10 +332,10 @@ document.addEventListener('visibilitychange',refresh);
 const net=()=>$('#off').hidden=navigator.onLine;addEventListener('online',()=>{net();refresh()});addEventListener('offline',net);net();
 
 // ---------- Home ----------
-function home(){document.title='Tally';$('#topact').innerHTML='';const rs=recent();
+function home(){document.title='Ali Split';$('#topact').innerHTML='';const rs=recent();
  $('#app').innerHTML=`
  <section class="hero"><h1>Split trip costs without the spreadsheet</h1>
-  <p>Start a group, share its link, and everyone logs what they paid. Tally works out who owes whom in the fewest payments. No accounts, no app store.</p>
+  <p>Start a group, share its link, and everyone logs what they paid. Ali Split works out who owes whom in the fewest payments. No accounts, no app store.</p>
   <button class="btn" id="newg">Start a new group</button></section>
  ${rs.length?`<h2>Groups on this device</h2><div class="gl">${rs.map(r=>`<a class="gc" href="?g=${esc(r.id)}" data-g="${esc(r.id)}"><span class="ic">${esc((r.name||'?').trim()[0]||'?').toUpperCase()}</span><div><b>${esc(r.name)}</b><span>Opened ${esc(new Date(r.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span></div><button class="x" data-forget="${esc(r.id)}" aria-label="Hide ${esc(r.name)} from this device" title="Hide from this device">×</button></a>`).join('')}</div>`:''}
  <h2>Got a link from a friend?</h2>
@@ -729,7 +730,7 @@ function shareDialog(){if(!S.g)return;const url=linkFor(S.gid),f=$('#gform');
   <div class="acts">${navigator.share?'<button type="button" class="btn ghost" id="s-native">Share…</button>':''}<button type="button" class="btn ghost" id="s-x">Done</button></div>`;
  f.onclick=async ev=>{const t=ev.target.closest('button');if(!t)return;
   if(t.id==='s-copy'){try{await navigator.clipboard.writeText(url);t.textContent='Copied'}catch(e){$('#s-url').select();t.textContent='Press Ctrl+C'}}
-  else if(t.id==='s-native'){try{await navigator.share({title:S.g.name+' on Tally',text:`Join “${S.g.name}” on Tally to split costs:`,url})}catch(e){}}
+  else if(t.id==='s-native'){try{await navigator.share({title:S.g.name+' on Ali Split',text:`Join “${S.g.name}” on Ali Split to split costs:`,url})}catch(e){}}
   else if(t.id==='s-x')$('#dlg').close()};
  f.onsubmit=e=>e.preventDefault();f.onkeydown=null;
  if(!$('#dlg').open)$('#dlg').showModal();const h=f.querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true})}
@@ -743,7 +744,7 @@ const shortDate=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1
 // First visit to a group on this device: ask who they are
 function whoDialog(){if(!S.g)return;let adding=false,busy=false;
  let draw=()=>dlgShow(`<h2 tabindex="-1" autofocus style="outline:none">Who are you?</h2>
-  <p style="margin:0;color:var(--mut)">Pick your name in <b>${esc(S.g.name)}</b> so Tally can show what you owe and fill you in as the payer. This phone will remember it.</p>
+  <p style="margin:0;color:var(--mut)">Pick your name in <b>${esc(S.g.name)}</b> so Ali Split can show what you owe and fill you in as the payer. This phone will remember it.</p>
   ${adding?`<div class="f" style="margin-top:16px"><label for="w-name">Your name</label><input id="w-name" maxlength="24" autocomplete="given-name"></div>
    <p class="hint neg" id="w-err"></p>
    <div class="acts"><button type="button" class="btn" data-act="add">Add me to the group</button><button type="button" class="btn ghost" data-act="back">Back</button></div>`
@@ -793,7 +794,7 @@ function payInfoDialog(mid,after){const m=S.g.members.find(x=>x.id===mid);if(!m)
 
 function payDialog(tr){const cur=S.g.cur,from=nameOf(tr.from),to=nameOf(tr.to),m=S.g.members.find(x=>x.id===tr.to)||{};
  const h={venmo:cleanVenmo(m.venmo),zelle:cleanHandle(m.zelle),applecash:cleanHandle(m.applecash)};
- const amt=(tr.amt/100).toFixed(2),usd=cur==='USD',url=`https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(h.venmo)}&amount=${amt}&note=${encodeURIComponent('Tally: '+S.g.name)}`;
+ const amt=(tr.amt/100).toFixed(2),usd=cur==='USD',url=`https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(h.venmo)}&amount=${amt}&note=${encodeURIComponent('Ali Split: '+S.g.name)}`;
  const pref=m.pref==='cash'||(m.pref&&h[m.pref])?m.pref:'';
  const order=[...new Set([pref,'venmo','zelle','applecash'].filter(k=>k&&(k==='cash'||h[k])))];
  const top=order[0],rest=order.slice(1);
@@ -898,7 +899,7 @@ document.addEventListener('click',async ev=>{
   try{await updateMember(my,{done:on?Date.now():null});render();toast(on?'Marked you as done. Thanks!':'Okay, you’re back to adding expenses.')}catch(e){t.disabled=false;toast('Couldn’t save. Check your connection and try again.')}}
  else if(t.id==='nudge'){const my=me(),left=S.g.members.filter(m=>!m.done&&m.id!==my).map(m=>m.name);if(!left.length)return;
   const names=left.length===1?left[0]:left.slice(0,-1).join(', ')+' and '+left[left.length-1];
-  const txt=`Hey ${names}! Please add any “${S.g.name}” expenses you paid for in Tally, then tap “I’ve added all mine” so we can settle up.`,url=linkFor(S.gid);
+  const txt=`Hey ${names}! Please add any “${S.g.name}” expenses you paid for in Ali Split, then tap “I’ve added all mine” so we can settle up.`,url=linkFor(S.gid);
   if(navigator.share){try{await navigator.share({text:txt,url})}catch(e){}}
   else{try{await navigator.clipboard.writeText(txt+'\n'+url);toast('Message copied. Paste it in your group chat.')}catch(e){toast('Couldn’t copy on this device.')}}}
  else if(t.id==='cancel'||t.id==='xclose'){if(S.edit)resetFm();S.edit=null;S.sheet=false;render()}
@@ -922,7 +923,7 @@ document.addEventListener('keydown',ev=>{const t=ev.target;if(ev.key!=='Enter'||
 document.addEventListener('submit',async ev=>{
  if(ev.target.id==='joinf'){ev.preventDefault();const v=$('#joinv').value.trim();let id=null;
   try{id=new URL(v).searchParams.get('g')}catch(e){id=/^[A-Za-z0-9]{16,64}$/.test(v)?v:null}
-  if(id)go(id);else toast('That doesn’t look like a Tally group link.');return}
+  if(id)go(id);else toast('That doesn’t look like an Ali Split group link.');return}
  if(ev.target.id!=='xf')return;ev.preventDefault();
  const r=readSplits();if(r.err){$('#hint').className='hint neg';$('#hint').textContent=r.err;return}
  const old=S.edit?S.exps[S.edit]:null;

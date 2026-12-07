@@ -1,7 +1,7 @@
-# Tally: split trip costs, no sign-up
+# Ali Split: split trip costs, no sign-up
 
-Tally is a small web app for splitting costs in a group. Nobody needs an account. You start a group,
-send its link to your friends, and everyone adds what they paid. Tally keeps running balances and
+Ali Split is a small web app for splitting costs in a group. Nobody needs an account. You start a group,
+send its link to your friends, and everyone adds what they paid. Ali Split keeps running balances and
 works out the fewest payments that settle everyone up.
 
 - **Every group is private to its link.** Each group gets a random 22-character link. Someone with the
@@ -10,7 +10,7 @@ works out the fewest payments that settle everyone up.
 - **Works on any phone.** Open it in Safari or Chrome. To get an app icon, use *Add to Home Screen*.
 - **Breakdowns:** tap a person to see what they paid, their share of each expense and who they owe;
   tap an expense to see how it was split.
-- **Receipts:** add a photo of the receipt, and Tally reads the items and total from it (on the phone
+- **Receipts:** add a photo of the receipt, and Ali Split reads the items and total from it (on the phone
   itself, nothing is sent to an outside service). Tap who had each item; shared items split evenly and tax
   and tip are shared in proportion. Photos are kept with the expense for everyone in the group to see.
 - **Splits:** equally, exact amounts, percentages, shares or by item. Records settle-up payments, has undo, and
