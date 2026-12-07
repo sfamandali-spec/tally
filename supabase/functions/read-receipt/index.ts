@@ -73,7 +73,7 @@ async function ask(key: string, model: string, mime: string, data: string, withS
       contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: PROMPT }] }],
       generationConfig: { responseMimeType: "application/json", ...(withSchema ? { responseSchema: schema } : {}) },
     }),
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(40_000),
   });
   if (!r.ok) {
     const t = await r.text();
@@ -112,6 +112,11 @@ Deno.serve(async (req) => {
     try {
       let a = await ask(key, model, m[1], m[2], true);
       if (a.status === 400) a = await ask(key, model, m[1], m[2], false); // schema not accepted
+      // Google often answers "busy" on the free tier: wait a moment and try again.
+      for (let i = 0; i < 2 && a.status && a.status >= 500; i++) {
+        await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+        a = await ask(key, model, m[1], m[2], true);
+      }
       if (a.read) {
         const r = a.read;
         const items = (Array.isArray(r.items) ? r.items : [])

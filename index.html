@@ -647,7 +647,7 @@ window.__tallyTest=async(src,o)=>readReceipt(await ocrWorker(),src,o);window.__t
 // Returns null when that isn't set up or fails, so the on-device reader takes over.
 let aiOff=false;
 async function aiRead(img){if(!REMOTE||aiOff||!img||!img.startsWith('data:image/'))return null;
- try{const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/functions/v1/read-receipt',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,...(CFG.supabaseAnonKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.supabaseAnonKey}:{})},body:JSON.stringify({gid:S.gid,image:img})});
+ try{const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/functions/v1/read-receipt',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,...(CFG.supabaseAnonKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.supabaseAnonKey}:{})},body:JSON.stringify({gid:S.gid,image:img}),signal:AbortSignal.timeout(75000)});
   const d=await r.json().catch(()=>({}));
   if(r.ok&&Array.isArray(d.items))return d;
   if(r.status===404||d.error==='not_set_up'||d.error==='bad_key')aiOff=true;
