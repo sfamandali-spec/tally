@@ -34,11 +34,20 @@ create table if not exists public.receipts (
 );
 create index if not exists receipts_gid_idx on public.receipts(gid);
 
+-- How many receipts each group has had read by AI each day (limits cost).
+create table if not exists public.receipt_scans (
+  gid  text not null references public.groups(id) on delete cascade,
+  day  date not null default current_date,
+  n    int  not null default 0,
+  primary key (gid, day)
+);
+
 -- Lock the tables: no direct reads or writes from the app's public key.
 alter table public.groups   enable row level security;
 alter table public.expenses enable row level security;
 alter table public.receipts enable row level security;
-revoke all on public.groups, public.expenses, public.receipts from anon, authenticated;
+alter table public.receipt_scans enable row level security;
+revoke all on public.groups, public.expenses, public.receipts, public.receipt_scans from anon, authenticated;
 
 -- Read one group and all its expenses.
 create or replace function public.get_group(p_gid text)
@@ -122,6 +131,19 @@ returns text language sql stable security definer set search_path = public as $$
   select img from public.receipts where eid = p_eid and gid = p_gid;
 $$;
 
+-- Count one AI receipt read for a group. False if the group doesn't exist or
+-- has used today's 40. Only the read-receipt Edge Function can call this.
+create or replace function public.use_scan(p_gid text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare k int;
+begin
+  if not exists (select 1 from public.groups where id = p_gid) then return false; end if;
+  insert into public.receipt_scans as r (gid, day, n) values (p_gid, current_date, 1)
+    on conflict (gid, day) do update set n = r.n + 1
+    returning n into k;
+  return k <= 40;
+end $$;
+
 revoke all on function public.get_group(text)                       from public;
 revoke all on function public.save_group(text, text, text, jsonb)   from public;
 revoke all on function public.delete_group(text)                    from public;
@@ -136,3 +158,5 @@ grant execute on function public.save_expense(text, text, jsonb)     to anon, au
 grant execute on function public.delete_expense(text, text)          to anon, authenticated;
 grant execute on function public.save_receipt(text, text, text)      to anon, authenticated;
 grant execute on function public.get_receipt(text, text)             to anon, authenticated;
+revoke all on function public.use_scan(text) from public, anon, authenticated;
+grant execute on function public.use_scan(text) to service_role;

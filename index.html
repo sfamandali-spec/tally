@@ -643,12 +643,25 @@ async function readReceipt(w,src,o={}){const c=await ocrPrep(src,o),sum=p=>p.ite
  const S=sum(best.parsed);for(const t of tries){const q=t.parsed;if(!best.parsed.sub&&q.sub===S)best.parsed.sub=q.sub;if(!best.parsed.total&&q.total>S)best.parsed.total=q.total}
  return best}
 window.__tallyTest=async(src,o)=>readReceipt(await ocrWorker(),src,o);window.__tallyPrep=async(src,o)=>(await ocrPrep(src,o)).toDataURL("image/jpeg",.9);
-async function scan(auto){const f=S.fm;if(f.scanning)return;const src=f.photo==='saved'?await loadRc(f.eid):f.photo&&(f.orig||f.photo);if(!src)return;
+// Read the receipt with Claude through the read-receipt Edge Function.
+// Returns null when that isn't set up or fails, so the on-device reader takes over.
+let aiOff=false;
+async function aiRead(img){if(!REMOTE||aiOff||!img||!img.startsWith('data:image/'))return null;
+ try{const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/functions/v1/read-receipt',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,...(CFG.supabaseAnonKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.supabaseAnonKey}:{})},body:JSON.stringify({gid:S.gid,image:img})});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok&&Array.isArray(d.items))return d;
+  if(r.status===404||d.error==='not_set_up'||d.error==='bad_key')aiOff=true;
+  if(d.error==='limit')toast('This group has read a lot of receipts today, so this one is read on your phone instead.');
+  return null}catch(e){return null}}
+async function scan(auto){const f=S.fm;if(f.scanning)return;const saved=f.photo==='saved'?await loadRc(f.eid):null,src=saved||f.photo&&(f.orig||f.photo);if(!src)return;
  if(f.items.some(x=>x.n.trim()||toCents(x.c))){if(auto||!confirm('Replace the items you’ve entered with the ones read from the photo?'))return}
- f.scanning='Getting the receipt reader ready…';renderRcp();
- ocrLog=m=>{if(m.status==='recognizing text'&&S.fm===f){f.scanning=`Reading the receipt… ${Math.round(m.progress*100)}%`;const st=$('#rcp .st');if(st)st.textContent=f.scanning}};
- try{const w=await ocrWorker();if(S.fm!==f)return;f.scanning='Reading the receipt…';renderRcp();
-  const r=(await readReceipt(w,src)).parsed;if(S.fm!==f)return;f.scanning=null;
+ f.scanning='Reading the receipt…';renderRcp();
+ try{let r=await aiRead(saved||f.photo);if(S.fm!==f)return;
+  if(!r){f.scanning='Getting the receipt reader ready…';renderRcp();
+   ocrLog=m=>{if(m.status==='recognizing text'&&S.fm===f){f.scanning=`Reading the receipt… ${Math.round(m.progress*100)}%`;const st=$('#rcp .st');if(st)st.textContent=f.scanning}};
+   const w=await ocrWorker();if(S.fm!==f)return;f.scanning='Reading the receipt…';renderRcp();
+   r=(await readReceipt(w,src)).parsed;if(S.fm!==f)return}
+  f.scanning=null;
   if(!r.items.length){renderRcp();toast('Couldn’t read items from this photo. Retake it close up, flat and in focus, or add them by hand.');return}
   f.items=r.items.map(x=>({n:x.n,c:x.c?(x.c/100).toFixed(2):'',w:[],q:x.q>1?x.q:1}));
   if(r.total&&!toCents($('#x-amt').value))$('#x-amt').value=(r.total/100).toFixed(2);

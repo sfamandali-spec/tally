@@ -23,6 +23,7 @@ works out the fewest payments that settle everyone up.
 | `index.html` | The whole app |
 | `config.js` | Where your database address goes (step 2) |
 | `schema.sql` | Database setup, pasted once into Supabase (step 1) |
+| `supabase/functions/read-receipt/` | Optional: reads receipt photos with Claude (see step 4) |
 | `ocr/` | The receipt reader ([Tesseract.js](https://github.com/naptha/tesseract.js), Apache 2.0 licence) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Let phones install it like an app and open it offline |
 
@@ -65,6 +66,18 @@ Other options are **Vercel**, **Cloudflare Pages** and **GitHub Pages**: upload 
 There's no build step.
 
 To update the app later, drag the folder onto the same Netlify site again.
+
+### 4. Optional: read receipts with AI (Claude)
+
+Without this, receipts are read on the phone, which is free but often misses lines on real photos. With it, the photo goes to Claude through your Supabase project, so your key never sits in the app. Each receipt costs about a cent or two, and each group can read up to 40 a day.
+
+1. Get an API key: sign in at [platform.claude.com](https://platform.claude.com), add billing, then open **API keys** and create one. Copy it.
+2. In Supabase, open **Edge Functions > Secrets**, add a secret named `ANTHROPIC_API_KEY` and paste the key as its value.
+3. Open **Edge Functions > Deploy a new function > Via editor**. Name it `read-receipt`, replace the sample code with everything in `supabase/functions/read-receipt/index.ts`, and deploy.
+4. In the function's **Details** (or settings), turn **off** "Verify JWT" (also called "Enforce JWT verification") and save. The app signs in with the publishable key, which isn't a JWT; the function checks the group itself.
+5. Run `schema.sql` again in the SQL Editor (it adds the daily limit). It's safe to re-run.
+
+If the function is missing or the key is wrong, the app quietly reads receipts on the phone instead.
 
 ## Using it on a trip
 

@@ -1,5 +1,5 @@
 // Keeps the app itself available offline. Group data always comes fresh from the server.
-const CACHE = 'tally-v6';
+const CACHE = 'tally-v7';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
