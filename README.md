@@ -10,7 +10,10 @@ works out the fewest payments that settle everyone up.
 - **Works on any phone.** Open it in Safari or Chrome. To get an app icon, use *Add to Home Screen*.
 - **Breakdowns:** tap a person to see what they paid, their share of each expense and who they owe;
   tap an expense to see how it was split.
-- **Splits:** equally, exact amounts, percentages or shares. Records settle-up payments, has undo, and
+- **Receipts:** add a photo of the receipt, and Tally reads the items and total from it (on the phone
+  itself, nothing is sent to an outside service). Tap who had each item; shared items split evenly and tax
+  and tip are shared in proportion. Photos are kept with the expense for everyone in the group to see.
+- **Splits:** equally, exact amounts, percentages, shares or by item. Records settle-up payments, has undo, and
   copies a settle-up summary you can paste into the group chat.
 
 ## Files
@@ -20,6 +23,7 @@ works out the fewest payments that settle everyone up.
 | `index.html` | The whole app |
 | `config.js` | Where your database address goes (step 2) |
 | `schema.sql` | Database setup, pasted once into Supabase (step 1) |
+| `ocr/` | The receipt reader ([Tesseract.js](https://github.com/naptha/tesseract.js), Apache 2.0 licence) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Let phones install it like an app and open it offline |
 
 If `config.js` is left empty, the app runs in **demo mode**: it works, but groups are saved on that

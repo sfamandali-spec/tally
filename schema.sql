@@ -25,10 +25,20 @@ create table if not exists public.expenses (
 );
 create index if not exists expenses_gid_idx on public.expenses(gid);
 
+-- Receipt photos, one per expense, stored as a small JPEG.
+create table if not exists public.receipts (
+  eid        text primary key check (char_length(eid) between 16 and 64),
+  gid        text not null references public.groups(id) on delete cascade,
+  img        text not null check (img like 'data:image/jpeg;base64,%' and char_length(img) <= 1200000),
+  created_at timestamptz not null default now()
+);
+create index if not exists receipts_gid_idx on public.receipts(gid);
+
 -- Lock the tables: no direct reads or writes from the app's public key.
 alter table public.groups   enable row level security;
 alter table public.expenses enable row level security;
-revoke all on public.groups, public.expenses from anon, authenticated;
+alter table public.receipts enable row level security;
+revoke all on public.groups, public.expenses, public.receipts from anon, authenticated;
 
 -- Read one group and all its expenses.
 create or replace function public.get_group(p_gid text)
@@ -82,6 +92,34 @@ $$;
 create or replace function public.delete_expense(p_gid text, p_eid text)
 returns void language sql security definer set search_path = public as $$
   delete from public.expenses where id = p_eid and gid = p_gid;
+  delete from public.receipts where eid = p_eid and gid = p_gid;
+$$;
+
+-- Add, replace or (with p_img null) remove an expense's receipt photo.
+create or replace function public.save_receipt(p_gid text, p_eid text, p_img text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_img is null then
+    delete from public.receipts where eid = p_eid and gid = p_gid;
+    return;
+  end if;
+  if not exists (select 1 from public.groups where id = p_gid) then
+    raise exception 'group not found';
+  end if;
+  if not exists (select 1 from public.receipts where eid = p_eid)
+     and (select count(*) from public.receipts where gid = p_gid) >= 1000 then
+    raise exception 'too many photos';
+  end if;
+  insert into public.receipts (eid, gid, img) values (p_eid, p_gid, p_img)
+  on conflict (eid) do update set img = excluded.img
+    where public.receipts.gid = p_gid;
+end;
+$$;
+
+-- Read an expense's receipt photo.
+create or replace function public.get_receipt(p_gid text, p_eid text)
+returns text language sql stable security definer set search_path = public as $$
+  select img from public.receipts where eid = p_eid and gid = p_gid;
 $$;
 
 revoke all on function public.get_group(text)                       from public;
@@ -89,8 +127,12 @@ revoke all on function public.save_group(text, text, text, jsonb)   from public;
 revoke all on function public.delete_group(text)                    from public;
 revoke all on function public.save_expense(text, text, jsonb)       from public;
 revoke all on function public.delete_expense(text, text)            from public;
+revoke all on function public.save_receipt(text, text, text)        from public;
+revoke all on function public.get_receipt(text, text)               from public;
 grant execute on function public.get_group(text)                     to anon, authenticated;
 grant execute on function public.save_group(text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.delete_group(text)                  to anon, authenticated;
 grant execute on function public.save_expense(text, text, jsonb)     to anon, authenticated;
 grant execute on function public.delete_expense(text, text)          to anon, authenticated;
+grant execute on function public.save_receipt(text, text, text)      to anon, authenticated;
+grant execute on function public.get_receipt(text, text)             to anon, authenticated;

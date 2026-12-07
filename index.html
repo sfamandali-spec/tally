@@ -85,6 +85,30 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
 .bv{font-size:22px;font-weight:600;margin:0 0 10px;overflow-wrap:anywhere}
 .btn.wide{width:100%;min-height:50px}
 .chip.on{background:var(--blue);color:#fff}
+.rcp{margin:0 0 14px}
+.rcadd{width:100%;gap:8px}.rcadd svg{width:20px;height:20px}
+.rcbox{display:flex;gap:12px;align-items:center;background:var(--field);border-radius:12px;padding:8px}
+.rcbox img,.rcbox .ph{flex:none;width:52px;height:68px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--fill);border:0;padding:0}
+.rcbox .ra{flex:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rcbox .st{font-size:13px;color:var(--mut);width:100%}
+.rcbig{margin:0 0 14px;position:relative}.rcbig img{width:100%;max-height:70vh;object-fit:contain;border-radius:12px;display:block;background:var(--fill)}
+.rcbig .xclose{display:block;position:absolute;top:8px;right:8px;background:rgb(0 0 0/.55);color:#fff}
+#its{margin-bottom:4px}
+.it{padding:10px 0;border-bottom:.5px solid var(--line)}
+.itr{display:grid;grid-template-columns:minmax(0,1fr) 6.4em 32px;gap:8px;align-items:center}
+.itr input{min-height:38px;padding:6px 10px;font-size:16px}
+.itr .money span{left:10px}.itr .money input{font-size:16px;padding-left:1.7em;text-align:right}
+.xb{width:32px;height:32px;border:0;border-radius:50%;background:var(--fill);color:var(--mut);font-size:18px;line-height:1;cursor:pointer;padding:0}
+.itw{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pc{min-height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--fill);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
+.pc.on{background:var(--blue);color:#fff}
+.pc.all{background:none;color:var(--blue);font-weight:600;padding:0 6px}
+.it.need .itw::after{content:"Who had this?";font-size:13px;color:var(--red);align-self:center;margin-left:4px}
+.itadd{margin:4px 0}
+.itsum{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mut);padding:8px 0;border-top:.5px solid var(--line)}
+.itpp{list-style:none;margin:0;padding:0}.itpp li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-variant-numeric:tabular-nums}.itpp li b{font-weight:600}
+.items{list-style:none;margin:0;padding:0}.items li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:.5px solid var(--line)}.items li:last-child{border-bottom:0}.items small{display:block;color:var(--mut);font-size:13px}.items b{white-space:nowrap;font-weight:500;font-variant-numeric:tabular-nums}
+.rcv img{width:100%;border-radius:12px;display:block;background:var(--fill)}
 .btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:17px;cursor:pointer;background:var(--blue);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn.ghost{background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue)}
 .btn.sm{min-height:32px;padding:0 14px;font-size:15px;border-radius:999px}
@@ -183,6 +207,8 @@ dialog .dlg::before{content:"";position:absolute;top:7px;left:50%;width:36px;hei
 .addcard.open .seg{background:var(--fill)}
 .addcard.open #sps{background:var(--card);border-radius:12px;padding:2px 14px}
 .addcard.open .sp .v{background:var(--fill)}
+.addcard.open #its{background:var(--card);border-radius:12px;padding:2px 14px 8px}
+.addcard.open #its input{background:var(--fill)}
 .xclose{display:block}
 .addcard.open .acts{position:sticky;bottom:calc(-28px - env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px));margin-bottom:calc(-28px - env(safe-area-inset-bottom,0px))}
 .addcard.open .acts .btn[type=submit]{flex:1;min-height:50px}
@@ -226,13 +252,17 @@ const remote={
  load:async gid=>{const r=await rpc('get_group',{p_gid:gid});return r&&r.group?{group:r.group,exps:r.expenses||{}}:null},
  saveGroup:(gid,g)=>rpc('save_group',{p_gid:gid,p_name:g.name,p_cur:g.cur,p_members:g.members}),
  deleteGroup:gid=>rpc('delete_group',{p_gid:gid}),
- saveExp:(gid,id,e)=>e?rpc('save_expense',{p_gid:gid,p_eid:id,p_data:e}):rpc('delete_expense',{p_gid:gid,p_eid:id})};
+ saveExp:(gid,id,e)=>e?rpc('save_expense',{p_gid:gid,p_eid:id,p_data:e}):rpc('delete_expense',{p_gid:gid,p_eid:id}),
+ getRc:(gid,id)=>rpc('get_receipt',{p_gid:gid,p_eid:id}),
+ saveRc:(gid,id,img)=>rpc('save_receipt',{p_gid:gid,p_eid:id,p_img:img})};
 const ldb=()=>LS.get('tally:db')||{groups:{},exps:{}};
 const local={
  load:async gid=>{const d=ldb(),g=d.groups[gid];if(!g)return null;const exps={};for(const[k,e]of Object.entries(d.exps))if(e.gid===gid)exps[k]=e;return{group:g,exps}},
  saveGroup:async(gid,g)=>{const d=ldb();d.groups[gid]={created:Date.now(),...g};LS.set('tally:db',d)},
  deleteGroup:async gid=>{const d=ldb();delete d.groups[gid];for(const k in d.exps)if(d.exps[k].gid===gid)delete d.exps[k];LS.set('tally:db',d)},
- saveExp:async(gid,id,e)=>{const d=ldb();if(e)d.exps[id]={...e,gid};else delete d.exps[id];LS.set('tally:db',d)}};
+ saveExp:async(gid,id,e)=>{const d=ldb();if(e)d.exps[id]={...e,gid};else{delete d.exps[id];localStorage.removeItem('tally:rc:'+id)}LS.set('tally:db',d)},
+ getRc:async(gid,id)=>localStorage.getItem('tally:rc:'+id),
+ saveRc:async(gid,id,img)=>{if(img)localStorage.setItem('tally:rc:'+id,img);else localStorage.removeItem('tally:rc:'+id)}};
 const API=REMOTE?remote:local;
 
 // Groups this device has opened (never shared with anyone)
@@ -240,7 +270,7 @@ const recent=()=>LS.get('tally:recent')||[];
 const remember=(id,name)=>LS.set('tally:recent',[{id,name,at:Date.now()},...recent().filter(r=>r.id!==id)].slice(0,30));
 const forget=id=>LS.set('tally:recent',recent().filter(r=>r.id!==id));
 
-const S={gid:null,g:null,exps:{},edit:null,split:'equal',q:'',busy:0,sig:''};
+const S={gid:null,g:null,exps:{},edit:null,split:'equal',q:'',busy:0,sig:'',fm:null,rc:{},rcp:{}};
 let undoFn=null,tt=0;
 const fmt=(c,cur)=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:cur||'USD'}).format(c/100)}catch(e){return (c/100).toFixed(2)}};
 const sym=cur=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:cur}).formatToParts(0).find(p=>p.type==='currency').value}catch(e){return '$'}};
@@ -268,7 +298,7 @@ async function saveExp(id,e){const prev=S.exps[id];if(e)S.exps[id]=e;else delete
 // ---------- Routing ----------
 function go(gid,push=true){if(push)history.pushState(null,'',gid?'?g='+gid:location.pathname);return open(gid)}
 addEventListener('popstate',()=>open(new URLSearchParams(location.search).get('g')));
-async function open(gid){S.gid=gid;S.g=null;S.exps={};S.edit=null;S.sheet=false;document.body.classList.remove('sheet');S.q='';S.split='equal';
+async function open(gid){S.gid=gid;S.g=null;S.exps={};S.edit=null;S.sheet=false;resetFm();S.rc={};S.rcp={};document.body.classList.remove('sheet');S.q='';S.split='equal';
  if(!gid)return home();
  $('#topact').innerHTML='';$('#app').innerHTML='<p class="done">Opening group…</p>';
  try{const r=await API.load(gid);if(S.gid!==gid)return;
@@ -334,9 +364,11 @@ function render(){if(!S.g)return;
      <div class="f"><label for="x-payer">Paid by</label><select id="x-payer">${g.members.map(m=>`<option value="${esc(m.id)}" ${m.id===my?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
      <div class="f"><label for="x-cat">Category</label><select id="x-cat">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('')}</select></div>
     </div>
+    <div class="rcp" id="rcp"></div>
     <label>Split</label>
-    <div class="seg" role="group" aria-label="Split method">${[['equal','Equally'],['exact','Exact'],['pct','Percent'],['shares','Shares']].map(([k,n])=>`<button type="button" data-split="${k}" aria-pressed="${S.split===k}">${n}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Split method">${[['equal','Equally'],['exact','Exact'],['pct','Percent'],['shares','Shares'],['items','By item']].map(([k,n])=>`<button type="button" data-split="${k}" aria-pressed="${S.split===k}">${n}</button>`).join('')}</div>
     <div id="sps">${g.members.map(m=>`<div class="sp" data-m="${esc(m.id)}"><input type="checkbox" checked aria-label="Include ${esc(m.name)}"><span>${esc(m.name)}</span><input class="v" inputmode="decimal" aria-label="${esc(m.name)}’s part"><span class="c"></span></div>`).join('')}</div>
+    <div id="its" hidden></div>
     <div class="hint" id="hint"></div>
     <div class="acts"><button class="btn" type="submit">${S.edit?'Save changes':'Add expense'}</button>${S.edit?'<button class="btn ghost" type="button" id="cancel">Cancel</button><button class="btn danger" type="button" id="del">Delete</button>':''}</div>
    </form>
@@ -349,8 +381,8 @@ function render(){if(!S.g)return;
  </section>
  ${REMOTE?'':'<p class="note">Demo mode: this group is saved on this device only.</p>'}`;
  document.body.classList.toggle('sheet',!!S.sheet);
- if(S.edit&&S.exps[S.edit])fillForm(S.exps[S.edit]);else if(f)restoreForm(f);
- syncSplit();renderItems()}
+ if(S.edit&&S.exps[S.edit])fillForm(S.edit);else if(f)restoreForm(f);
+ renderRcp();renderIts();syncSplit();renderItems()}
 
 // Keep a half-typed expense when the screen redraws
 function snapForm(){if(S.edit||!$('#xf'))return null;return{desc:$('#x-desc').value,amt:$('#x-amt').value,date:$('#x-date').value,payer:$('#x-payer').value,cat:$('#x-cat').value,sp:[...document.querySelectorAll('.sp')].map(r=>[r.dataset.m,r.querySelector('[type=checkbox]').checked,r.querySelector('.v').value])}}
@@ -365,10 +397,11 @@ function renderItems(){const cur=S.g.cur,my=me(),q=S.q.trim().toLowerCase();
   const pay=e.kind==='payment',to=Object.keys(e.splits||{})[0];let rt='';
   if(pay||!my)rt=`<b>${fmt(e.amount,cur)}</b>`;
   else{const lent=(e.payer===my?e.amount:0)-(e.splits?.[my]||0);rt=lent>0?`<span class="pos">you lent</span><b class="pos">${fmt(lent,cur)}</b>`:lent<0?`<span class="neg">you borrowed</span><b class="neg">${fmt(-lent,cur)}</b>`:`<span style="color:var(--mut)">not involved</span>`}
-  return head+`<button class="ex ${pay?'pay':''}" data-e="${esc(e.id)}"><span class="dt">${esc(dt.toLocaleDateString(undefined,{month:'short'}))}<b>${d}</b></span><span class="dot" style="background:${pay?'var(--amber)':(CATS[e.cat]||CATS.general)[1]}"></span><span class="ds"><b>${pay?`${esc(nameOf(e.payer))} paid ${esc(nameOf(to))}`:esc(e.desc)}</b><span>${pay?'Settle-up payment'+(METHODS[e.method]?' · '+METHODS[e.method]:''):`${esc(nameOf(e.payer))} paid ${fmt(e.amount,cur)} · split ${Object.keys(e.splits||{}).length} ways`}</span></span><span class="rt">${rt}</span></button>`}).join('')}
+  return head+`<button class="ex ${pay?'pay':''}" data-e="${esc(e.id)}"><span class="dt">${esc(dt.toLocaleDateString(undefined,{month:'short'}))}<b>${d}</b></span><span class="dot" style="background:${pay?'var(--amber)':(CATS[e.cat]||CATS.general)[1]}"></span><span class="ds"><b>${pay?`${esc(nameOf(e.payer))} paid ${esc(nameOf(to))}`:esc(e.desc)}</b><span>${pay?'Settle-up payment'+(METHODS[e.method]?' · '+METHODS[e.method]:''):`${esc(nameOf(e.payer))} paid ${fmt(e.amount,cur)} · ${e.items?.length?'split by item':`split ${Object.keys(e.splits||{}).length} ways`}${e.rc?' · receipt':''}`}</span></span><span class="rt">${rt}</span></button>`}).join('')}
 
 // ---------- Splits, all in cents ----------
 function readSplits(){const total=toCents($('#x-amt').value),rows=[...document.querySelectorAll('.sp')];
+ if(S.split==='items')return itemsCalc(total);
  const on=rows.filter(r=>r.querySelector('[type=checkbox]').checked),o={};
  if(total<=0)return{err:'Enter an amount above zero.'};
  if(!on.length)return{err:'Pick at least one person to split with.'};
@@ -379,14 +412,112 @@ function readSplits(){const total=toCents($('#x-amt').value),rows=[...document.q
   return sum===total?{splits:o,total}:{err:`${fmt(Math.abs(total-sum),S.g.cur)} ${sum<total?'left to assign':'over the total'}.`}}
  if(S.split==='pct'){const p=vals.reduce((a,b)=>a+b,0);if(Math.abs(p-100)>0.001)return{err:`Percentages add to ${+p.toFixed(2)}%, need 100%.`};return{splits:spread(vals),total}}
  const sp=spread(vals);return sp?{splits:sp,total}:{err:'Give someone at least one share.'}}
-function syncSplit(){const r=readSplits(),cur=S.g.cur;
+function syncSplit(){const r=readSplits(),cur=S.g.cur,byItem=S.split==='items';
+ $('#sps').hidden=byItem;$('#its').hidden=!byItem;$('label[for=x-amt]').textContent=byItem?'Receipt total, with tax & tip':'Amount';
+ if(byItem){itSummary(r);const h=$('#hint'),touched=toCents($('#x-amt').value)>0||S.fm.items.some(x=>toCents(x.c));h.className='hint'+(r.err&&touched?' neg':'');h.textContent=touched&&r.err?r.err:'';return}
  document.querySelectorAll('.sp').forEach(row=>{const id=row.dataset.m,on=row.querySelector('[type=checkbox]').checked,v=row.querySelector('.v');
   v.hidden=S.split==='equal';v.disabled=!on;v.placeholder=S.split==='exact'?'0.00':S.split==='pct'?'%':'1';
   const c=row.querySelector('.c');c.hidden=S.split==='exact';c.textContent=on&&r.splits?fmt(r.splits[id]||0,cur):on?'–':'not in'});
  const h=$('#hint'),amt=toCents($('#x-amt').value);h.className='hint'+(r.err&&amt>0?' neg':'');h.textContent=amt>0&&r.err?r.err:''}
 function setSplit(k){S.split=k;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.split===k))}
-function fillForm(e){$('#x-desc').value=e.desc;$('#x-amt').value=(e.amount/100).toFixed(2);$('#x-date').value=e.date;$('#x-payer').value=e.payer;$('#x-cat').value=e.cat||'general';setSplit('exact');
- document.querySelectorAll('.sp').forEach(r=>{const v=e.splits?.[r.dataset.m];r.querySelector('[type=checkbox]').checked=v!=null;r.querySelector('.v').value=v!=null?(v/100).toFixed(2):''})}
+function fillForm(id){const e=S.exps[id];$('#x-desc').value=e.desc;$('#x-amt').value=(e.amount/100).toFixed(2);$('#x-date').value=e.date;$('#x-payer').value=e.payer;$('#x-cat').value=e.cat||'general';setSplit('exact');
+ document.querySelectorAll('.sp').forEach(r=>{const v=e.splits?.[r.dataset.m];r.querySelector('[type=checkbox]').checked=v!=null;r.querySelector('.v').value=v!=null?(v/100).toFixed(2):''});
+ if(S.fm.eid!==id){resetFm();S.fm.eid=id;S.fm.photo=e.rc?'saved':null;S.fm.had=!!e.rc;S.fm.items=(e.items||[]).map(x=>({n:x.n,c:(x.c/100).toFixed(2),w:[...x.w]}))}
+ if(e.items?.length)setSplit('items')}
+
+// ---------- Split by item, with an optional receipt photo ----------
+function resetFm(){S.fm={eid:null,items:[],photo:null,had:false,big:false,scanning:null}}
+const blankItem=()=>({n:'',c:'',w:[]});
+// Each item is shared evenly by the people who had it; tax, tip and fees follow each person's share of the items
+function itemsCalc(total){const ms=S.g.members.map(m=>m.id);
+ const it=S.fm.items.map(x=>({...x,cents:toCents(x.c),w:x.w.filter(id=>ms.includes(id))})).filter(x=>x.cents);
+ const sum=it.reduce((a,x)=>a+x.cents,0),base={},res={sum,extra:total-sum};
+ for(const x of it){if(!x.w.length)continue;const per=Math.trunc(x.cents/x.w.length);let r=x.cents-per*x.w.length;
+  for(const id of x.w){const d=r>0?1:r<0?-1:0;base[id]=(base[id]||0)+per+d;r-=d}}
+ const need=it.find(x=>!x.w.length);
+ if(!it.length)return{...res,err:'Add the items on the receipt, then tap who had each one.'};
+ if(need)return{...res,err:`Tap who had “${need.n.trim()||'an item'}”.`};
+ if(total<=0)return{...res,err:'Enter the receipt total, including tax and tip.'};
+ if(sum<=0)return{...res,err:'The items need to add up to more than zero.'};
+ if(total<sum)return{...res,err:`Items add up to ${fmt(sum,S.g.cur)}, more than the ${fmt(total,S.g.cur)} total.`};
+ const ids=Object.keys(base),W=ids.reduce((a,k)=>a+Math.max(base[k],0),0),o={};let used=0;
+ ids.forEach(k=>{o[k]=base[k]+(W?Math.floor(res.extra*Math.max(base[k],0)/W):0);used+=o[k]});
+ const ord=ids.slice().sort((a,b)=>base[b]-base[a]);for(let r=total-used,i=0;r>0&&ord.length;i=(i+1)%ord.length,r--)o[ord[i]]++;
+ for(const k of ids)if(!o[k])delete o[k];
+ return Object.keys(o).length?{...res,splits:o,total}:{...res,err:'Tap who had each item.'}}
+function renderIts(){const el=$('#its');if(!el)return;const cur=S.g.cur,ms=S.g.members;
+ if(!S.fm.items.length)S.fm.items.push(blankItem());
+ el.innerHTML=`<div id="itl">${S.fm.items.map((x,i)=>`<div class="it" data-i="${i}"><div class="itr"><input class="in" value="${esc(x.n)}" placeholder="Item ${i+1}" maxlength="40" aria-label="Item ${i+1}"><div class="money"><span>${esc(sym(cur))}</span><input class="ic" inputmode="decimal" value="${esc(x.c)}" placeholder="0.00" aria-label="Item ${i+1} price"></div><button type="button" class="xb" data-itdel="${i}" aria-label="Remove item ${i+1}">×</button></div>
+  <div class="itw">${ms.map(m=>`<button type="button" class="pc ${x.w.includes(m.id)?'on':''}" data-itw="${i}" data-mid="${esc(m.id)}" aria-pressed="${x.w.includes(m.id)}">${esc(m.name)}</button>`).join('')}<button type="button" class="pc all" data-itall="${i}">${x.w.length===ms.length?'Clear':'Everyone'}</button></div></div>`).join('')}</div>
+  <button type="button" class="link itadd" id="itadd">+ Add item</button>
+  <div class="itsum" id="itsum"></div><ul class="itpp" id="itpp"></ul>
+  <p class="note" style="margin:6px 0 0">Shared items are split evenly between the people tapped. Tax, tip and fees are shared in proportion to what each person had.</p>`}
+function itSummary(r){const cur=S.g.cur;
+ $('#itsum').innerHTML=`<span>Items ${fmt(r.sum||0,cur)}</span><span>Tax, tip & fees ${fmt(Math.max(r.extra||0,0),cur)}</span>`;
+ $('#itpp').innerHTML=r.splits?Object.entries(r.splits).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<li><span>${esc(nameOf(k))}${k===me()?' (you)':''}</span><b>${fmt(v,cur)}</b></li>`).join(''):'';
+ document.querySelectorAll('.it').forEach(row=>{const x=S.fm.items[+row.dataset.i];row.classList.toggle('need',!!x&&!!toCents(x.c)&&!x.w.length)})}
+
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function loadRc(eid){if(S.rc[eid])return Promise.resolve(S.rc[eid]);
+ return S.rcp[eid]||(S.rcp[eid]=API.getRc(S.gid,eid).then(d=>{if(typeof d==='string'&&d.startsWith('data:image/jpeg;base64,'))S.rc[eid]=d;return S.rc[eid]||null}).catch(()=>null).finally(()=>delete S.rcp[eid]))}
+function renderRcp(){const el=$('#rcp');if(!el)return;const f=S.fm,src=f.photo==='saved'?S.rc[f.eid]:f.photo,file='<input type="file" id="rcfile" accept="image/*" hidden>';
+ if(!f.photo&&!f.scanning){el.innerHTML=`<button type="button" class="btn ghost rcadd" id="rcadd">${CAM}Add receipt photo</button>${file}`;return}
+ if(f.photo==='saved'&&!src)loadRc(f.eid).then(d=>{if(d&&S.fm===f)renderRcp()});
+ el.innerHTML=(f.big&&src?`<div class="rcbig"><img src="${esc(src)}" alt="Receipt photo"><button type="button" class="xclose" id="rcsmall" aria-label="Make the photo smaller">×</button></div>`:'')+
+  `<div class="rcbox">${src?`<button type="button" class="ph" id="rczoom" aria-label="Show the receipt bigger"><img src="${esc(src)}" alt=""></button>`:'<span class="ph"></span>'}<div class="ra">${f.scanning?`<span class="st" role="status">${esc(f.scanning)}</span>`:`<button type="button" class="btn sm" id="rcscan" ${src?'':'disabled'}>Read items</button><button type="button" class="btn ghost sm" id="rcswap">Replace</button><button type="button" class="btn danger sm" id="rcdel">Remove</button>`}</div></div>${file}`}
+// Make the photo small enough to store: about 2 megapixels as JPEG
+async function shrink(file){const url=URL.createObjectURL(file);
+ try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+  const w=img.naturalWidth,h=img.naturalHeight;let k=Math.min(1,2400/Math.max(w,h),Math.sqrt(2.2e6/(w*h))),q=.72;
+  for(;;){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+   const d=c.toDataURL('image/jpeg',q);if(d.length<=1100000||k<.15)return d;if(q>.5)q-=.11;else k*=.8}}
+ finally{URL.revokeObjectURL(url)}}
+async function addPhoto(file){if(!file)return;const f=S.fm;f.scanning='Preparing photo…';renderRcp();
+ try{const d=await shrink(file);if(S.fm!==f)return;f.photo=d;f.scanning=null;f.big=false;
+  if(S.split!=='items'){setSplit('items');syncSplit()}renderRcp();scan(true)}
+ catch(e){if(S.fm===f){f.scanning=null;renderRcp()}toast('Couldn’t open that photo. Try another one.')}}
+// Read items and the total from the photo, on this device (nothing is sent anywhere)
+let ocrP=null,ocrLog=null;
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+function ocrWorker(){if(!ocrP)ocrP=(async()=>{if(!window.Tesseract)await loadScript('ocr/tesseract.min.js');const u=p=>new URL(p,location.href).href;
+  return Tesseract.createWorker('eng',1,{workerPath:u('ocr/worker.min.js'),corePath:u('ocr/'),langPath:u('ocr/'),logger:m=>ocrLog&&ocrLog(m)})})().catch(e=>{ocrP=null;throw e});
+ return ocrP}
+function parseReceipt(t){const items=[],maybe=[];let total=0,sub=0,extra=0;
+ for(let line of String(t).split(/\n/)){line=line.replace(/[|_~=]+/g,' ').replace(/\s+/g,' ').trim();
+  // a price whose decimal point wasn't read (9.25 as 925): only used if it makes the items match the subtotal
+  const mb=line.match(/^(\p{L}[^\d]*?)\s+(\d{3,5})$/u);if(mb&&!/total|tax|tip|due|visa|card|cash|change/i.test(mb[1])){maybe.push({n:mb[1].slice(0,40),c:+mb[2],at:items.length});continue}
+  const m=line.match(/^(.*?)[\s:.$*]*(-)?\s?\$?\s?(\d{1,5}(?:,\d{3})*[.,]\s?\d{2})(?:\s*[A-Z]{1,2})?\s*$/);if(!m)continue;
+  const c=Math.round(parseFloat(m[3].replace(/\s/g,'').replace(/,(?=\d{3})/g,'').replace(',','.'))*100)*(m[2]?-1:1);
+  const n=m[1].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'').slice(0,40),l=n.toLowerCase();
+  if(!c)continue;
+  if(/sub\s*-?\s*tot/.test(l)){sub=c;continue}
+  if(/\b(tax|vat|iva|gst|hst)\b/.test(l)&&!/incl/.test(l)){extra+=c;continue}
+  if(/\b(tip|gratuity|propina)\b|service charge/.test(l)){extra+=c;continue}
+  if(/total|amount due|balance due|\bdue\b/.test(l)){total=Math.max(total,c);continue}
+  if(/change|cash|visa|master|amex|discover|card|tender|payment|paid|debit|credit|auth|approv|balance|saving|points|cambio|efectivo/.test(l))continue;
+  if(!/\p{L}{2}/u.test(n))continue;
+  items.push({n,c})}
+ if(!total&&sub)total=sub+extra;
+ const want=sub||(total?total-extra:0),have=()=>items.reduce((x,i)=>x+i.c,0),put=m=>items.splice(m.at+items.filter(i=>i.late&&i.at<=m.at).length,0,{...m,late:1});
+ if(want&&maybe.length&&have()!==want){const all=maybe.reduce((x,m)=>x+m.c,0);if(have()+all===want)maybe.forEach(put);else{const m=maybe.find(m=>have()+m.c===want);if(m)put(m)}}
+ return{items:items.slice(0,60).map(({n,c})=>({n,c})),total}}
+async function scan(auto){const f=S.fm;if(f.scanning)return;const src=f.photo==='saved'?await loadRc(f.eid):f.photo;if(!src)return;
+ if(f.items.some(x=>x.n.trim()||toCents(x.c))){if(auto||!confirm('Replace the items you’ve entered with the ones read from the photo?'))return}
+ f.scanning='Getting the receipt reader ready…';renderRcp();
+ ocrLog=m=>{if(m.status==='recognizing text'&&S.fm===f){f.scanning=`Reading the receipt… ${Math.round(m.progress*100)}%`;const st=$('#rcp .st');if(st)st.textContent=f.scanning}};
+ try{const w=await ocrWorker();if(S.fm!==f)return;f.scanning='Reading the receipt…';renderRcp();
+  const r=parseReceipt((await w.recognize(src)).data.text);if(S.fm!==f)return;f.scanning=null;
+  if(!r.items.length){renderRcp();toast('Couldn’t find items in this photo. Add them by hand, or try a flatter, brighter photo.');return}
+  f.items=r.items.map(x=>({n:x.n,c:(x.c/100).toFixed(2),w:[]}));
+  if(r.total&&!toCents($('#x-amt').value))$('#x-amt').value=(r.total/100).toFixed(2);
+  setSplit('items');renderRcp();renderIts();syncSplit();
+  toast(`Found ${r.items.length} item${r.items.length===1?'':'s'}. Check them against the photo, then tap who had each.`)}
+ catch(e){if(S.fm===f){f.scanning=null;renderRcp()}toast('Couldn’t read the receipt on this device. Add the items by hand.')}
+ finally{ocrLog=null}}
+// Delete an expense; undo puts back its photo too
+async function removeExp(id,msg){const e=S.exps[id];if(!e)return;const img=e.rc?await loadRc(id):null;
+ if(await saveExp(id,null))toast(msg,async()=>{let x=e;if(e.rc){try{if(!img)throw 0;await API.saveRc(S.gid,id,img)}catch(_){x={...e};delete x.rc}}saveExp(id,x)})}
 
 // ---------- Dialogs ----------
 function groupDialog(isNew){const g=isNew?{name:'',cur:'USD',members:[{id:rid(8),name:''}]}:JSON.parse(JSON.stringify(S.g));
@@ -531,9 +662,13 @@ function expenseDialog(id){const e=S.exps[id];if(!e)return;const cur=S.g.cur,pay
    <ul class="plist">${rows.map(([m,v])=>`<li><span>${esc(nameOf(m))}${m===me()?' (you)':''}<br><small style="color:var(--mut);font-size:13px">${m===e.payer?'paid, so their share is already covered':`owes ${esc(nameOf(e.payer))}`}</small></span><b>${fmt(v,cur)}</b></li>`).join('')}
    ${!e.splits?.[e.payer]?`<li><span>${esc(nameOf(e.payer))}<br><small style="color:var(--mut);font-size:13px">paid, not part of the split</small></span><b>${fmt(0,cur)}</b></li>`:''}</ul>
    <p class="note" style="margin-top:10px">${esc(nameOf(e.payer))} is owed ${fmt(e.amount-(e.splits?.[e.payer]||0),cur)} for this.</p>
+   ${e.items?.length?(()=>{const ex=e.amount-e.items.reduce((a,x)=>a+x.c,0);return `<h3>Items</h3><ul class="items">${e.items.map(x=>`<li><span>${esc(x.n)}<small>${x.w.map(w=>esc(nameOf(w))).join(', ')}</small></span><b>${fmt(x.c,cur)}</b></li>`).join('')}${ex>0?`<li><span>Tax, tip & fees<small>shared in proportion to what each person had</small></span><b>${fmt(ex,cur)}</b></li>`:''}</ul>`})():''}
+   ${e.rc?`<h3>Receipt</h3><div class="rcv" id="rcv"><p class="note" style="margin:0">Loading photo…</p></div>`:''}
    <div class="acts" style="margin-top:16px"><button type="button" class="btn" data-act="edit">Edit</button><button type="button" class="btn danger" data-act="del">Delete</button><button type="button" class="btn ghost" data-close>Close</button></div>`,
  async t=>{if(t.dataset.act==='edit'){$('#dlg').close();S.edit=id;S.sheet=true;render();$('#xf').scrollIntoView({behavior:'smooth',block:'center'});$('#x-desc').focus({preventScroll:true})}
-  else if(t.dataset.act==='del'){$('#dlg').close();if(await saveExp(id,null))toast(pay?'Payment removed.':`Deleted “${e.desc}”.`,()=>saveExp(id,e))}})}
+  else if(t.dataset.act==='del'){$('#dlg').close();removeExp(id,pay?'Payment removed.':`Deleted “${e.desc}”.`)}
+  else if(t.id==='rcfull'){const d=S.rc[id];if(!d)return;const b=atob(d.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:'image/jpeg'})),'_blank')}});
+ if(!pay&&e.rc)loadRc(id).then(d=>{const v=$('#rcv');if(!v||!$('#dlg').open)return;v.innerHTML=d?`<button type="button" id="rcfull" class="ph" style="border:0;padding:0;background:none;width:100%;cursor:zoom-in" aria-label="Open the receipt full size"><img src="${esc(d)}" alt="Receipt for ${esc(e.desc)}"></button><p class="note" style="margin:6px 0 0">Tap the photo to open it full size.</p>`:'<p class="note" style="margin:0">The photo couldn’t be loaded.</p>'})}
 
 // One person: everything that makes up their balance
 function personDialog(pid){const cur=S.g.cur,ex=list().slice().reverse(),you=pid===me(),nm=nameOf(pid);
@@ -573,22 +708,37 @@ document.addEventListener('click',async ev=>{
   if(S.split==='pct')rows.forEach(r=>r.querySelector('.v').value=+(100/rows.length).toFixed(2));
   if(S.split==='exact'){const amt=toCents($('#x-amt').value),n=rows.length;if(amt>0&&n){const b=Math.floor(amt/n);let rem=amt-b*n;rows.forEach(r=>r.querySelector('.v').value=((b+(rem-->0?1:0))/100).toFixed(2))}}
   syncSplit()}
+ else if(t.dataset.itw!=null){const x=S.fm.items[+t.dataset.itw],m=t.dataset.mid;if(!x)return;x.w=x.w.includes(m)?x.w.filter(v=>v!==m):[...x.w,m];
+  t.classList.toggle('on',x.w.includes(m));t.setAttribute('aria-pressed',x.w.includes(m));const all=t.parentNode.querySelector('.all');if(all)all.textContent=x.w.length===S.g.members.length?'Clear':'Everyone';syncSplit()}
+ else if(t.dataset.itall!=null){const x=S.fm.items[+t.dataset.itall];if(!x)return;x.w=x.w.length===S.g.members.length?[]:S.g.members.map(m=>m.id);renderIts();syncSplit()}
+ else if(t.dataset.itdel!=null){S.fm.items.splice(+t.dataset.itdel,1);renderIts();syncSplit()}
+ else if(t.id==='itadd'){S.fm.items.push(blankItem());renderIts();syncSplit();document.querySelector('.it:last-child .in')?.focus()}
+ else if(t.id==='rcadd'||t.id==='rcswap')$('#rcfile').click();
+ else if(t.id==='rcdel'){S.fm.photo=null;S.fm.big=false;renderRcp()}
+ else if(t.id==='rczoom'||t.id==='rcsmall'){S.fm.big=!S.fm.big;renderRcp();if(S.fm.big)$('.rcbig')?.scrollIntoView({block:'nearest',behavior:'smooth'})}
+ else if(t.id==='rcscan')scan(false);
  else if(t.dataset.e){const id=t.dataset.e,e=S.exps[id];if(!e)return;
   expenseDialog(id)}
  else if(t.dataset.person)personDialog(t.dataset.person);
  else if(t.dataset.payinfo)payInfoDialog(t.dataset.payinfo);
- else if(t.id==='cancel'||t.id==='xclose'){S.edit=null;S.sheet=false;render()}
+ else if(t.id==='cancel'||t.id==='xclose'){if(S.edit)resetFm();S.edit=null;S.sheet=false;render()}
  else if(t.id==='fab'){S.sheet=true;render();setTimeout(()=>$('#x-desc').focus(),50)}
- else if(t.id==='del'){const id=S.edit,e=S.exps[id];S.edit=null;S.sheet=false;if(await saveExp(id,null))toast(`Deleted “${e.desc}”.`,()=>saveExp(id,e))}
+ else if(t.id==='del'){const id=S.edit,e=S.exps[id];S.edit=null;S.sheet=false;resetFm();S.split='equal';removeExp(id,`Deleted “${e.desc}”.`)}
  else if(t.dataset.pay!=null){const tr=settle(balances())[+t.dataset.pay];if(tr)payDialog(tr)}
  else if(t.id==='copy'){const txt=`${S.g.name}: settle up\n`+settle(balances()).map(x=>`${nameOf(x.from)} pays ${nameOf(x.to)} ${fmt(x.amt,S.g.cur)}`).join('\n')+`\n\nDetails: ${linkFor(S.gid)}`;
   try{await navigator.clipboard.writeText(txt);toast('Summary copied. Paste it in your group chat.')}catch(e){toast('Couldn’t copy on this device.')}}});
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.id==='q'){S.q=t.value;renderItems()}
+ else if(t.closest('.it')){const x=S.fm.items[+t.closest('.it').dataset.i];if(x)x[t.classList.contains('in')?'n':'c']=t.value;syncSplit()}
  else if(t.closest('#xf'))syncSplit()});
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id==='me'){LS.set('tally:me:'+S.gid,t.value||null);render()}
+ else if(t.id==='rcfile'){const file=t.files[0];t.value='';addPhoto(file)}
  else if(t.closest('#sps'))syncSplit()});
+// In the item list, Enter moves to the next box instead of saving
+document.addEventListener('keydown',ev=>{const t=ev.target;if(ev.key!=='Enter'||!t.closest?.('.it'))return;ev.preventDefault();
+ const row=t.closest('.it');if(t.classList.contains('in'))return row.querySelector('.ic').focus();
+ const next=row.nextElementSibling;if(next)next.querySelector('.in').focus();else $('#itadd').click()});
 document.addEventListener('submit',async ev=>{
  if(ev.target.id==='joinf'){ev.preventDefault();const v=$('#joinv').value.trim();let id=null;
   try{id=new URL(v).searchParams.get('g')}catch(e){id=/^[A-Za-z0-9]{16,64}$/.test(v)?v:null}
@@ -597,8 +747,16 @@ document.addEventListener('submit',async ev=>{
  const r=readSplits();if(r.err){$('#hint').className='hint neg';$('#hint').textContent=r.err;return}
  const old=S.edit?S.exps[S.edit]:null;
  const e={desc:$('#x-desc').value.trim()||'Expense',amount:r.total,payer:$('#x-payer').value,splits:r.splits,date:$('#x-date').value||today(),cat:$('#x-cat').value,kind:'expense',created:old?.created||Date.now()};
- const id=S.edit||rid();S.edit=null;S.sheet=false;S.split='equal';$('#xf').reset();
- if(await saveExp(id,e))toast(old?'Expense updated.':`Added “${e.desc}”.`,old?()=>saveExp(id,old):()=>saveExp(id,null))});
+ const fm=S.fm,id=S.edit||rid();let warn='';
+ if(S.split==='items')e.items=fm.items.map(x=>({n:x.n.trim().slice(0,40)||'Item',c:toCents(x.c),w:x.w.filter(w=>e.splits[w]!=null||S.g.members.some(m=>m.id===w))})).filter(x=>x.c);
+ if(JSON.stringify(e).length>7000){$('#hint').className='hint neg';$('#hint').textContent='Too many items to save in one expense. Combine a few, or split it into two expenses.';return}
+ if(fm.photo&&fm.photo!=='saved'){const b=ev.target.querySelector('[type=submit]');b.disabled=true;b.textContent='Saving photo…';
+  try{await API.saveRc(S.gid,id,fm.photo);S.rc[id]=fm.photo;e.rc=1}catch(err){warn=' The photo didn’t upload, so it wasn’t kept.'}
+  b.disabled=false;if(S.fm!==fm)return}
+ else if(fm.photo==='saved')e.rc=1;
+ else if(fm.had)API.saveRc(S.gid,id,null).catch(()=>{});
+ S.edit=null;S.sheet=false;S.split='equal';resetFm();$('#xf').reset();
+ if(await saveExp(id,e))toast((old?'Expense updated.':`Added “${e.desc}”.`)+warn,old?()=>saveExp(id,old):()=>removeExp(id,'Removed.'))});
 
 // ---------- Start ----------
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
