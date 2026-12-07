@@ -72,6 +72,19 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
 .chip{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:var(--fill);color:var(--blue);font-weight:600;font-size:15px;cursor:pointer}
 .chip:active{opacity:.6}
+.pi{background:var(--field);border-radius:12px;overflow:hidden;margin:14px 0 10px}
+.pi .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px 10px 14px;min-height:52px}
+.pi .r+.r{border-top:.5px solid var(--line)}
+.pi .r label{margin:0 0 4px}
+.pi .r input:not([type=radio]){background:var(--card);min-height:40px;padding:8px 12px}
+.pref{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mut);cursor:pointer;margin:0!important;min-width:56px}
+.pref input{width:24px;height:24px;min-height:0;padding:0;margin:0;accent-color:var(--blue);-webkit-appearance:auto;appearance:auto}
+.best{background:color-mix(in srgb,var(--blue) 9%,var(--card));border-radius:14px;padding:14px}
+.bl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin-bottom:6px}
+.tag{background:var(--blue);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+.bv{font-size:22px;font-weight:600;margin:0 0 10px;overflow-wrap:anywhere}
+.btn.wide{width:100%;min-height:50px}
+.chip.on{background:var(--blue);color:#fff}
 .btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:17px;cursor:pointer;background:var(--blue);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn.ghost{background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue)}
 .btn.sm{min-height:32px;padding:0 14px;font-size:15px;border-radius:999px}
@@ -459,37 +472,45 @@ const telHref=v=>'sms:'+String(v).replace(/[^0-9+]/g,'');
 async function copyText(btn,v){try{await navigator.clipboard.writeText(v);btn.textContent='Copied'}catch(e){btn.textContent='Can’t copy'}setTimeout(()=>btn.textContent='Copy',1800)}
 
 // How someone wants to be paid (optional, visible to anyone with this trip's link)
+const PAYWAYS=[['venmo','Venmo','Venmo username','@username'],['zelle','Zelle','Zelle phone or email','555-123-4567'],['applecash','Apple Cash','Apple Cash phone','555-123-4567'],['cash','Cash','',''] ];
 function payInfoDialog(mid,after){const m=S.g.members.find(x=>x.id===mid);if(!m)return;const mine=mid===me();
  dlgShow(`<h2>${mine?'How should people pay you?':'How should people pay '+esc(m.name)+'?'}</h2>
-  <p style="margin:0 0 14px;color:var(--mut)">All optional. These show on the settle-up screen when someone owes ${mine?'you':esc(m.name)}. Only people with this trip’s link can see them.</p>
-  <div class="f"><label for="pi-venmo">Venmo username</label><input id="pi-venmo" value="${esc(m.venmo||'')}" placeholder="@username" autocapitalize="off" autocomplete="off"></div>
-  <div class="f"><label for="pi-zelle">Zelle (phone or email)</label><input id="pi-zelle" value="${esc(m.zelle||'')}" placeholder="555-123-4567" autocapitalize="off" autocomplete="off"></div>
-  <div class="f"><label for="pi-apple">Apple Cash (phone)</label><input id="pi-apple" type="tel" value="${esc(m.applecash||'')}" placeholder="555-123-4567" autocomplete="off"></div>
-  <p class="hint neg" id="pi-err" style="margin:0;min-height:0"></p>
-  <div class="acts" style="margin-top:6px"><button type="button" class="btn" data-act="save">Save</button><button type="button" class="btn ghost" data-act="skip">${after?'Skip':'Cancel'}</button></div>`,
+  <p style="margin:0;color:var(--mut)">Add what you use and tick your <b>preferred</b> way. It shows first and biggest when someone pays ${mine?'you':esc(m.name)}. Only people with this trip’s link can see these.</p>
+  <div class="pi">${PAYWAYS.map(([k,n,lab,ph])=>`<div class="r"><div>${k==='cash'?`<b style="font-weight:500">Cash</b>`:`<label for="pi-${k}">${lab}</label><input id="pi-${k}" ${k==='applecash'?'type="tel"':''} value="${esc(m[k]||'')}" placeholder="${ph}" autocapitalize="off" autocomplete="off">`}</div>
+   <label class="pref"><input type="radio" name="pi-pref" value="${k}" ${m.pref===k?'checked':''}>Preferred</label></div>`).join('')}</div>
+  <p class="hint neg" id="pi-err" style="margin:0 0 8px;min-height:0"></p>
+  <div class="acts"><button type="button" class="btn" data-act="save">Save</button><button type="button" class="btn ghost" data-act="skip">${after?'Skip':'Cancel'}</button></div>`,
  async t=>{if(t.dataset.act==='skip'){after?after():$('#dlg').close()}
-  else if(t.dataset.act==='save'){t.disabled=true;
-   try{await updateMember(mid,{venmo:cleanVenmo($('#pi-venmo').value),zelle:cleanHandle($('#pi-zelle').value),applecash:cleanHandle($('#pi-apple').value)});render();
-    if(after)after();else{$('#dlg').close();toast('Payment details saved.')}}
+  else if(t.dataset.act==='save'){const v={venmo:cleanVenmo($('#pi-venmo').value),zelle:cleanHandle($('#pi-zelle').value),applecash:cleanHandle($('#pi-applecash').value)};
+   let pref=document.querySelector('[name=pi-pref]:checked')?.value||'';
+   if(pref&&pref!=='cash'&&!v[pref]){$('#pi-err').textContent=`Add your ${METHODS[pref]} details, or pick a different preferred way.`;return}
+   if(!pref){const only=['venmo','zelle','applecash'].filter(k=>v[k]);if(only.length===1)pref=only[0]}
+   t.disabled=true;
+   try{await updateMember(mid,{...v,pref});render();if(after)after();else{$('#dlg').close();toast('Payment details saved.')}}
    catch(e){t.disabled=false;$('#pi-err').textContent='Couldn’t save. Check your connection.'}}})}
 
 function payDialog(tr){const cur=S.g.cur,from=nameOf(tr.from),to=nameOf(tr.to),m=S.g.members.find(x=>x.id===tr.to)||{};
- const vh=cleanVenmo(m.venmo),zl=cleanHandle(m.zelle),ac=cleanHandle(m.applecash);
- const amt=(tr.amt/100).toFixed(2),url=`https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(vh)}&amount=${amt}&note=${encodeURIComponent('Tally: '+S.g.name)}`;
- const ways=[];
- if(vh)ways.push(cur==='USD'?`<a class="btn venmo" href="${esc(url)}" target="_blank" rel="noopener">Pay ${fmt(tr.amt,cur)} on Venmo</a>`:`<li><span>Venmo<br><b>@${esc(vh)}</b></span><span class="note" style="margin:0">US dollars only</span></li>`);
- const rows=[];
- if(zl)rows.push(`<li><span>Zelle<br><b>${esc(zl)}</b></span><button type="button" class="btn ghost sm" data-copy="${esc(zl)}">Copy</button></li>`);
- if(ac)rows.push(`<li><span>Apple Cash<br><b>${esc(ac)}</b></span><span class="acts" style="flex:none;gap:6px"><a class="btn ghost sm" href="${esc(telHref(ac))}">Message</a><button type="button" class="btn ghost sm" data-copy="${esc(ac)}">Copy</button></span></li>`);
- const any=vh||zl||ac;
+ const h={venmo:cleanVenmo(m.venmo),zelle:cleanHandle(m.zelle),applecash:cleanHandle(m.applecash)};
+ const amt=(tr.amt/100).toFixed(2),usd=cur==='USD',url=`https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(h.venmo)}&amount=${amt}&note=${encodeURIComponent('Tally: '+S.g.name)}`;
+ const pref=m.pref==='cash'||(m.pref&&h[m.pref])?m.pref:'';
+ const order=[...new Set([pref,'venmo','zelle','applecash'].filter(k=>k&&(k==='cash'||h[k])))];
+ const top=order[0],rest=order.slice(1);
+ const tag=pref&&top===pref?'<span class="tag">Preferred</span>':'';
+ const big=k=>k==='venmo'?`<div class="best"><div class="bl">Venmo ${tag}</div>${usd?`<a class="btn venmo" href="${esc(url)}" target="_blank" rel="noopener">Pay ${fmt(tr.amt,cur)} on Venmo</a><p class="note" style="margin:8px 0 0">To @${esc(h.venmo)}, with the amount filled in.</p>`:`<div class="bv">@${esc(h.venmo)}</div><p class="note" style="margin:0">Venmo only works in US dollars.</p>`}</div>`
+  :k==='zelle'?`<div class="best"><div class="bl">Zelle ${tag}</div><div class="bv">${esc(h.zelle)}</div><button type="button" class="btn wide" data-copy="${esc(h.zelle)}">Copy</button><p class="note" style="margin:8px 0 0">Paste it into Zelle in your bank app and send ${fmt(tr.amt,cur)}.</p></div>`
+  :k==='applecash'?`<div class="best"><div class="bl">Apple Cash ${tag}</div><div class="bv">${esc(h.applecash)}</div><div class="acts"><a class="btn wide" style="flex:1" href="${esc(telHref(h.applecash))}">Message ${esc(to)}</a><button type="button" class="btn ghost" data-copy="${esc(h.applecash)}">Copy</button></div><p class="note" style="margin:8px 0 0">In Messages, tap + then Apple Cash and send ${fmt(tr.amt,cur)}.</p></div>`
+  :`<div class="best"><div class="bl">Cash ${tag}</div><div class="bv">${esc(to)} prefers cash</div></div>`;
+ const small=k=>k==='venmo'?`<li><span>Venmo<br><b>@${esc(h.venmo)}</b></span>${usd?`<a class="btn ghost sm" href="${esc(url)}" target="_blank" rel="noopener">Open</a>`:''}</li>`
+  :k==='zelle'?`<li><span>Zelle<br><b>${esc(h.zelle)}</b></span><button type="button" class="btn ghost sm" data-copy="${esc(h.zelle)}">Copy</button></li>`
+  :k==='applecash'?`<li><span>Apple Cash<br><b>${esc(h.applecash)}</b></span><span class="acts" style="flex:none;gap:6px"><a class="btn ghost sm" href="${esc(telHref(h.applecash))}">Message</a><button type="button" class="btn ghost sm" data-copy="${esc(h.applecash)}">Copy</button></span></li>`:'';
+ const chipOrder=[...new Set([pref,...Object.keys(METHODS)].filter(Boolean))];
+ const link=(txt)=>`<button type="button" class="link" data-act="info" style="font-size:13px;min-height:0;padding:0">${txt}</button>`;
  dlgShow(`<h2>${esc(from)} pays ${esc(to)}</h2><div class="big">${fmt(tr.amt,cur)}</div>
-  <div style="margin:14px 0 4px">${vh&&cur==='USD'?ways[0]:''}
-   ${rows.length||(vh&&cur!=='USD')?`<ul class="plist" style="margin-top:8px">${vh&&cur!=='USD'?ways[0]:''}${rows.join('')}</ul>`:''}
-   ${any?`<p class="note" style="margin-top:8px">${vh&&cur==='USD'?'Venmo opens with the amount filled in. ':''}Come back and tap how you paid below. <button type="button" class="link" data-act="info" style="font-size:13px;min-height:0;padding:0">Edit ${esc(to)}’s details</button></p>`
-    :`<p class="note" style="margin:0">${esc(to)} hasn’t added Venmo, Zelle or Apple Cash yet. <button type="button" class="link" data-act="info" style="font-size:13px;min-height:0;padding:0">Add ${esc(to)}’s details</button></p>`}</div>
+  <div style="margin:14px 0 4px">${top?big(top)+(rest.length?`<h3>Other ways</h3><ul class="plist">${rest.map(small).join('')}</ul>`:'')+`<p class="note" style="margin-top:10px">Once it’s sent, tap how below. ${link('Edit '+esc(to)+'’s details')}</p>`
+   :`<p class="note" style="margin:0">${esc(to)} hasn’t added how to pay them yet. ${link('Add '+esc(to)+'’s details')}</p>`}</div>
   <h3>Already paid? Tap how</h3>
   <div class="f" style="max-width:14em"><label for="p-amt">Amount paid</label><div class="money"><span>${esc(sym(cur))}</span><input id="p-amt" inputmode="decimal" value="${amt}"></div></div>
-  <div class="chips">${Object.entries(METHODS).map(([k,n])=>`<button type="button" class="chip" data-m="${k}">${n}</button>`).join('')}</div>
+  <div class="chips">${chipOrder.map(k=>`<button type="button" class="chip${k===pref?' on':''}" data-m="${k}">${METHODS[k]}</button>`).join('')}</div>
   <p class="hint neg" id="p-err" style="margin:0;min-height:0"></p>
   <div class="acts"><button type="button" class="btn ghost" data-close>Not yet</button></div>`,
  async t=>{if(t.dataset.copy!=null)copyText(t,t.dataset.copy);
