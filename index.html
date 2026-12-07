@@ -105,6 +105,19 @@ dialog::backdrop{background:rgb(10 14 20/.5)}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:var(--amber);font-weight:800;cursor:pointer;min-height:36px}
 .note{font-size:13px;color:var(--mut);margin-top:24px}
+.nmb{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit;min-height:30px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.nmb:hover{text-decoration-color:var(--blue)}
+.big{font-size:clamp(28px,6vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin:14px 0 18px}
+.kv div{background:var(--panel);border-radius:10px;padding:10px 12px}.kv span{display:block;font-size:13px;color:var(--mut)}.kv b{white-space:nowrap}
+.dlg h3{font-size:16px;margin:18px 0 8px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:right;font-size:13px;color:var(--mut);font-weight:600;padding:6px 4px;border-bottom:2px solid var(--ink)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl td:first-child{white-space:normal}.tbl td small{display:block;color:var(--mut);font-size:13px}
+.tbl tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
+.plist{list-style:none;margin:0;padding:0}.plist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.plist li b{white-space:nowrap}
 .hero{background:#0a5cff;color:#fff;margin:-24px calc(-1*max(4vw,16px)) 28px;padding:28px max(4vw,16px) 36px}
 .hero h1{max-width:16em}.hero p{max-width:34em;margin:10px 0 18px;opacity:.9;font-size:17px}
 .hero .btn{background:#fff;color:#0a3ab8;min-height:48px;font-size:17px}
@@ -242,14 +255,14 @@ function render(){if(!S.g)return;
     <button class="link" id="editg">Edit group</button></div></div>
   <div class="figs">
    <div class="fg"><b>${fmt(spent,cur)}</b><span>total spent</span></div>
-   ${myBal!=null?`<div class="fg"><b class="${myBal>0?'pos':myBal<0?'neg':''}">${myBal===0?'Settled':fmt(Math.abs(myBal),cur)}</b><span>${myBal>0?'you’re owed':myBal<0?'you owe':'you’re all square'}</span></div>`:''}
+   ${myBal!=null?`<div class="fg"><b class="${myBal>0?'pos':myBal<0?'neg':''}">${myBal===0?'Settled':fmt(Math.abs(myBal),cur)}</b><span>${myBal>0?'you’re owed':myBal<0?'you owe':'you’re all square'} · <button class="link" data-person="${esc(my)}" style="min-height:0;padding:0;font-size:14px">see breakdown</button></span></div>`:''}
   </div>
  </section>
  <div class="main">
   <section class="card" aria-label="Balances">
-   <h2>Balances</h2>
+   <h2>Balances</h2><p class="note" style="margin:-6px 0 12px">Tap a name to see how their balance adds up.</p>
    <div class="legend"><span>owes</span><span>is owed</span></div>
-   <div class="bal">${g.members.map(m=>{const v=b[m.id]||0,w=Math.abs(v)/max*50;return `<div class="row"><span class="nm ${m.id===my?'me':''}">${esc(m.name)}</span><div class="track"><div class="bar ${v>=0?'p':'n'}" style="width:${w}%"></div></div><span class="amt ${v>0?'pos':v<0?'neg':''}">${v>0?'+':v<0?'−':''}${fmt(Math.abs(v),cur)}</span></div>`}).join('')}</div>
+   <div class="bal">${g.members.map(m=>{const v=b[m.id]||0,w=Math.abs(v)/max*50;return `<div class="row"><span class="nm ${m.id===my?'me':''}"><button class="nmb" data-person="${esc(m.id)}" title="See ${esc(m.name)}’s breakdown">${esc(m.name)}</button></span><div class="track"><div class="bar ${v>=0?'p':'n'}" style="width:${w}%"></div></div><span class="amt ${v>0?'pos':v<0?'neg':''}">${v>0?'+':v<0?'−':''}${fmt(Math.abs(v),cur)}</span></div>`}).join('')}</div>
    <div class="lh"><h2>Settle up</h2>${tr.length?'<button class="btn ghost sm" id="copy">Copy summary</button>':''}</div>
    ${tr.length?`<ul class="settle">${tr.map((t,i)=>`<li><span class="who"><b>${esc(nameOf(t.from))}</b> <span class="arrow">→</span> <b>${esc(nameOf(t.to))}</b> &nbsp;<span style="white-space:nowrap;font-weight:700">${fmt(t.amt,cur)}</span></span><button class="btn sm" data-pay="${i}">Mark as paid</button></li>`).join('')}</ul>
    <p class="note" style="margin-top:10px">${tr.length} ${tr.length===1?'payment clears':'payments clear'} every debt in this group.</p>`:`<p class="done">${ex.length?'Everyone is settled up.':'Balances appear once you add an expense.'}</p>`}
@@ -293,7 +306,7 @@ function renderItems(){const cur=S.g.cur,my=me(),q=S.q.trim().toLowerCase();
   const pay=e.kind==='payment',to=Object.keys(e.splits||{})[0];let rt='';
   if(pay||!my)rt=`<b>${fmt(e.amount,cur)}</b>`;
   else{const lent=(e.payer===my?e.amount:0)-(e.splits?.[my]||0);rt=lent>0?`<span class="pos">you lent</span><b class="pos">${fmt(lent,cur)}</b>`:lent<0?`<span class="neg">you borrowed</span><b class="neg">${fmt(-lent,cur)}</b>`:`<span style="color:var(--mut)">not involved</span>`}
-  return head+`<button class="ex ${pay?'pay':''}" data-e="${esc(e.id)}"><span class="dt">${esc(dt.toLocaleDateString(undefined,{month:'short'}))}<b>${d}</b></span><span class="dot" style="background:${pay?'var(--amber)':(CATS[e.cat]||CATS.general)[1]}"></span><span class="ds"><b>${pay?`${esc(nameOf(e.payer))} paid ${esc(nameOf(to))}`:esc(e.desc)}</b><span>${pay?'Settle-up payment · tap to remove':`${esc(nameOf(e.payer))} paid ${fmt(e.amount,cur)} · split ${Object.keys(e.splits||{}).length} ways`}</span></span><span class="rt">${rt}</span></button>`}).join('')}
+  return head+`<button class="ex ${pay?'pay':''}" data-e="${esc(e.id)}"><span class="dt">${esc(dt.toLocaleDateString(undefined,{month:'short'}))}<b>${d}</b></span><span class="dot" style="background:${pay?'var(--amber)':(CATS[e.cat]||CATS.general)[1]}"></span><span class="ds"><b>${pay?`${esc(nameOf(e.payer))} paid ${esc(nameOf(to))}`:esc(e.desc)}</b><span>${pay?'Settle-up payment':`${esc(nameOf(e.payer))} paid ${fmt(e.amount,cur)} · split ${Object.keys(e.splits||{}).length} ways`}</span></span><span class="rt">${rt}</span></button>`}).join('')}
 
 // ---------- Splits, all in cents ----------
 function readSplits(){const total=toCents($('#x-amt').value),rows=[...document.querySelectorAll('.sp')];
@@ -360,6 +373,51 @@ function shareDialog(){if(!S.g)return;const url=linkFor(S.gid),f=$('#gform');
  f.onsubmit=e=>e.preventDefault();f.onkeydown=null;
  $('#dlg').showModal()}
 
+function dlgShow(html,handlers){const f=$('#gform');f.innerHTML=html;f.onkeydown=null;f.onsubmit=e=>e.preventDefault();
+ f.onclick=ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.close!=null)return $('#dlg').close();handlers&&handlers(t)};
+ if(!$('#dlg').open)$('#dlg').showModal()}
+const sign=v=>v>0?`<span class="pos">+${fmt(v,S.g.cur)}</span>`:v<0?`<span class="neg">−${fmt(-v,S.g.cur)}</span>`:'–';
+const shortDate=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
+
+// One expense: who paid and how it was split
+function expenseDialog(id){const e=S.exps[id];if(!e)return;const cur=S.g.cur,pay=e.kind==='payment',to=Object.keys(e.splits||{})[0];
+ const rows=Object.entries(e.splits||{}).sort((a,b)=>b[1]-a[1]);
+ dlgShow(pay?`<h2>${esc(nameOf(e.payer))} paid ${esc(nameOf(to))}</h2><div class="big">${fmt(e.amount,cur)}</div>
+   <p style="color:var(--mut)">Settle-up payment on ${esc(shortDate(e.date))}. It lowers what ${esc(nameOf(e.payer))} owes ${esc(nameOf(to))}.</p>
+   <div class="acts"><button type="button" class="btn danger" data-act="del">Remove payment</button><button type="button" class="btn ghost" data-close>Close</button></div>`
+ :`<h2>${esc(e.desc)}</h2><div class="big">${fmt(e.amount,cur)}</div>
+   <p style="color:var(--mut);margin:6px 0 0">${esc(nameOf(e.payer))} paid on ${esc(shortDate(e.date))} · ${esc((CATS[e.cat]||CATS.general)[0])} · split ${rows.length} ways</p>
+   <h3>Who owes what</h3>
+   <ul class="plist">${rows.map(([m,v])=>`<li><span>${esc(nameOf(m))}${m===me()?' (you)':''}<br><small style="color:var(--mut);font-size:13px">${m===e.payer?'paid, so their share is already covered':`owes ${esc(nameOf(e.payer))}`}</small></span><b>${fmt(v,cur)}</b></li>`).join('')}
+   ${!e.splits?.[e.payer]?`<li><span>${esc(nameOf(e.payer))}<br><small style="color:var(--mut);font-size:13px">paid, not part of the split</small></span><b>${fmt(0,cur)}</b></li>`:''}</ul>
+   <p class="note" style="margin-top:10px">${esc(nameOf(e.payer))} is owed ${fmt(e.amount-(e.splits?.[e.payer]||0),cur)} for this.</p>
+   <div class="acts" style="margin-top:16px"><button type="button" class="btn" data-act="edit">Edit</button><button type="button" class="btn danger" data-act="del">Delete</button><button type="button" class="btn ghost" data-close>Close</button></div>`,
+ async t=>{if(t.dataset.act==='edit'){$('#dlg').close();S.edit=id;render();$('#xf').scrollIntoView({behavior:'smooth',block:'center'});$('#x-desc').focus({preventScroll:true})}
+  else if(t.dataset.act==='del'){$('#dlg').close();if(await saveExp(id,null))toast(pay?'Payment removed.':`Deleted “${e.desc}”.`,()=>saveExp(id,e))}})}
+
+// One person: everything that makes up their balance
+function personDialog(pid){const cur=S.g.cur,ex=list().slice().reverse(),you=pid===me(),nm=nameOf(pid);
+ let paid=0,share=0,sent=0,recv=0;const pair={};const rows=[];
+ for(const e of ex){const p=e.payer===pid?e.amount:0,s=e.splits?.[pid]||0;if(!p&&!s)continue;
+  if(e.kind==='payment'){if(p)sent+=p;if(s)recv+=s}else{paid+=p;share+=s}
+  rows.push({e,p,s,net:p-s})}
+ for(const e of ex)for(const[k,v]of Object.entries(e.splits||{})){if(k===e.payer)continue;
+  if(k===pid)pair[e.payer]=(pair[e.payer]||0)-v;else if(e.payer===pid)pair[k]=(pair[k]||0)+v}
+ const bal=balances()[pid]||0,tr=settle(balances()).filter(t=>t.from===pid||t.to===pid);
+ const pairs=Object.entries(pair).filter(([,v])=>v).sort((a,b)=>a[1]-b[1]);
+ dlgShow(`<h2>${you?'Your breakdown':esc(nm)+'’s breakdown'}</h2>
+  <div class="big ${bal>0?'pos':bal<0?'neg':''}">${bal===0?'All square':(bal>0?(you?'You’re owed ':'Is owed '):(you?'You owe ':'Owes '))+(bal?fmt(Math.abs(bal),cur):'')}</div>
+  <div class="kv"><div><span>Paid for the group</span><b>${fmt(paid,cur)}</b></div><div><span>${you?'Your':'Their'} share of costs</span><b>${fmt(share,cur)}</b></div>${sent||recv?`<div><span>Settle-up payments</span><b>${sent?'sent '+fmt(sent,cur):''}${sent&&recv?', ':''}${recv?'got '+fmt(recv,cur):''}</b></div>`:''}</div>
+  <h3>${you?'To settle up':'Settle up'}</h3>
+  ${tr.length?`<ul class="plist">${tr.map(t=>t.from===pid?`<li><span>${you?'You pay':'Pays'} <b>${esc(nameOf(t.to))}</b></span><b class="neg">${fmt(t.amt,cur)}</b></li>`:`<li><span><b>${esc(nameOf(t.from))}</b> pays ${you?'you':esc(nm)}</span><b class="pos">${fmt(t.amt,cur)}</b></li>`).join('')}</ul>`:`<p style="color:var(--mut);margin:0">Nothing to pay or collect.</p>`}
+  ${pairs.length?`<h3>With each person, before simplifying</h3><ul class="plist">${pairs.map(([k,v])=>`<li><span>${v<0?(you?'You owe ':'Owes ')+'<b>'+esc(nameOf(k))+'</b>':'<b>'+esc(nameOf(k))+'</b> owes '+(you?'you':esc(nm))}</span><b class="${v<0?'neg':'pos'}">${fmt(Math.abs(v),cur)}</b></li>`).join('')}</ul><p class="note" style="margin-top:6px">Settle up combines these into the fewest payments, so who you pay can differ from who you owe here. The totals come out the same.</p>`:''}
+  <h3>Expense by expense</h3>
+  ${rows.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Item</th><th>Paid</th><th>Share</th><th>Effect</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${r.e.kind==='payment'?(r.p?'Paid '+esc(nameOf(Object.keys(r.e.splits)[0])):'Got paid by '+esc(nameOf(r.e.payer))):esc(r.e.desc)}<small>${esc(shortDate(r.e.date))}${r.e.kind!=='payment'&&!r.p?' · '+esc(nameOf(r.e.payer))+' paid':''}</small></td><td>${r.p?fmt(r.p,cur):'–'}</td><td>${r.s&&r.e.kind!=='payment'?fmt(r.s,cur):'–'}</td><td>${sign(r.net)}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td>Balance</td><td></td><td></td><td>${sign(bal)}</td></tr></tfoot></table></div>`:`<p style="color:var(--mut);margin:0">${you?'You’re':'They’re'} not in any expenses yet.</p>`}
+  <div class="acts" style="margin-top:18px">${!you?`<button type="button" class="btn ghost" data-act="iam">This is me</button>`:''}<button type="button" class="btn" data-close>Close</button></div>`,
+ t=>{if(t.dataset.act==='iam'){LS.set('tally:me:'+S.gid,pid);$('#dlg').close();render()}})}
+
 // ---------- Events ----------
 document.addEventListener('click',async ev=>{
  const a=ev.target.closest('a');
@@ -376,8 +434,8 @@ document.addEventListener('click',async ev=>{
   if(S.split==='exact'){const amt=toCents($('#x-amt').value),n=rows.length;if(amt>0&&n){const b=Math.floor(amt/n);let rem=amt-b*n;rows.forEach(r=>r.querySelector('.v').value=((b+(rem-->0?1:0))/100).toFixed(2))}}
   syncSplit()}
  else if(t.dataset.e){const id=t.dataset.e,e=S.exps[id];if(!e)return;
-  if(e.kind==='payment'){if(await saveExp(id,null))toast('Payment removed.',()=>saveExp(id,e));return}
-  S.edit=id;render();$('#xf').scrollIntoView({behavior:'smooth',block:'center'});$('#x-desc').focus({preventScroll:true})}
+  expenseDialog(id)}
+ else if(t.dataset.person)personDialog(t.dataset.person);
  else if(t.id==='cancel'){S.edit=null;render()}
  else if(t.id==='del'){const id=S.edit,e=S.exps[id];S.edit=null;if(await saveExp(id,null))toast(`Deleted “${e.desc}”.`,()=>saveExp(id,e))}
  else if(t.dataset.pay!=null){const tr=settle(balances())[+t.dataset.pay];if(!tr)return;

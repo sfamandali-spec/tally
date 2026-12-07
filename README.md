@@ -8,6 +8,8 @@ works out the fewest payments that settle everyone up.
   link can see and edit that group only. They can't see or find any other group.
 - **New trip, fresh start.** Make a new group for each trip. People from the second trip never see the first.
 - **Works on any phone.** Open it in Safari or Chrome. To get an app icon, use *Add to Home Screen*.
+- **Breakdowns:** tap a person to see what they paid, their share of each expense and who they owe;
+  tap an expense to see how it was split.
 - **Splits:** equally, exact amounts, percentages or shares. Records settle-up payments, has undo, and
   copies a settle-up summary you can paste into the group chat.
 
